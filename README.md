@@ -65,7 +65,8 @@ tools/
   render-art.js       renders icons and the Fire TV banner from the game sprite
   finish-art.py       shrinks the rendered PNGs and builds macos/icon.icns
 tests/e2e.js          Playwright checks for desktop, phone, tilt and Fire TV
-.github/workflows/    publishes web/ to GitHub Pages on every push to main
+.github/workflows/    pages.yml publishes web/ to GitHub Pages on every push to main;
+                      release.yml attaches the downloads to each published release
 ```
 
 The scripts are plain (non-module) scripts sharing a `StellarSwarm`
