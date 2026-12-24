@@ -1,7 +1,7 @@
 # Stellar Swarm
 
-**[▶ Play in your browser](https://marioruggieri.github.io/stellar-swarm/)** ·
-[Downloads (Mac app, Fire TV APK)](https://github.com/MarioRuggieri/stellar-swarm/releases/latest)
+**[▶ Play in your browser](https://swarmini.github.io/stellar-swarm/)** ·
+[Downloads (Mac app, Fire TV APK)](https://github.com/swarmini/stellar-swarm/releases/latest)
 
 An original 80s-style arcade space shooter. A swaying alien formation sends
 queens diving at you with wasp escorts; shoot the escorts first for a bigger
@@ -107,15 +107,15 @@ runs the Playwright checks against both the source and the bundled file
 
 ## Installing
 
-- **Computer:** play at <https://marioruggieri.github.io/stellar-swarm/>, or open
+- **Computer:** play at <https://swarmini.github.io/stellar-swarm/>, or open
   `web/index.html` in Safari, Chrome or Firefox.
 - **Mac app:** download `StellarSwarm-mac.zip` from the
-  [latest release](https://github.com/MarioRuggieri/stellar-swarm/releases/latest) and unzip it;
+  [latest release](https://github.com/swarmini/stellar-swarm/releases/latest) and unzip it;
   first launch with right-click → Open (the app is unsigned).
-- **iPhone:** open <https://marioruggieri.github.io/stellar-swarm/> in Safari → Share →
+- **iPhone:** open <https://swarmini.github.io/stellar-swarm/> in Safari → Share →
   *Add to Home Screen* to play fullscreen with tilt steering.
 - **Fire TV:** enable *Install unknown apps* for Downloader, then enter
-  `https://github.com/MarioRuggieri/stellar-swarm/releases/latest/download/StellarSwarm.apk`.
+  `https://github.com/swarmini/stellar-swarm/releases/latest/download/StellarSwarm.apk`.
 
 ## License
 
