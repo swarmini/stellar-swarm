@@ -1,0 +1,480 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Stellar Swarm — game rules and state machine.
+ *
+ * Modes:
+ *   title  menu (1 or 2 players)
+ *   ready  "STAGE n" / "READY!" banner; enemies fly in, nobody attacks yet
+ *   play   enemies dive and shoot
+ *   clear  "STAGE CLEAR!" banner before the next stage
+ *   over   "GAME OVER"
+ * `paused` freezes ready/play/clear.
+ *
+ * The Game never touches the DOM or the canvas: it reads Input, plays Sound,
+ * and exposes plain state that the Renderer draws.
+ */
+(function (SS) {
+  'use strict';
+
+  const { clamp, storage } = SS.util;
+  const { STORAGE_KEYS } = SS.config;
+
+  const MODE = { TITLE: 'title', READY: 'ready', PLAY: 'play', CLEAR: 'clear', OVER: 'over' };
+
+  const TIMING = {
+    ready: 2.2,
+    respawnReady: 1.0, // after a solo death the READY! banner is shorter
+    clear: 2.4,
+    gameOverInputDelay: 2,
+  };
+
+  const SHIP = { margin: 9, bottomOffset: 30, hitHalfWidth: 5, collideX: 10, collideY: 9 };
+  const STAR_COLORS = ['#ffffff', '#7dff8a', '#39d5ff', '#ff5bd6', '#ffd23f'];
+
+  class Player {
+    constructor(index, tuning, layout) {
+      this.index = index;
+      this.label = index ? '2UP' : '1UP';
+      this.shotColor = index ? '#7dff8a' : '#ffd23f';
+      this.x = layout.width / 2;
+      this.y = layout.height - SHIP.bottomOffset;
+      this.alive = true;
+      this.lives = tuning.startLives; // includes the ship in play
+      this.score = 0;
+      this.nextExtraLife = tuning.firstExtraLife;
+      this.shots = [];
+      this.queuedShots = 0;
+      this.queueTimer = 0;
+      this.invulnerable = 0;
+      this.respawnTimer = 0;
+    }
+
+    /** Ships still waiting in reserve (shown at the bottom of the screen). */
+    get reserve() {
+      return Math.max(0, this.lives - (this.alive ? 1 : 0));
+    }
+
+    get eliminated() {
+      return !this.alive && this.lives <= 0;
+    }
+  }
+
+  class Game {
+    /**
+     * @param {object} deps
+     * @param {object} deps.layout  from SS.config.createLayout
+     * @param {object} deps.tuning  from SS.config.createTuning
+     * @param {SS.Input} deps.input
+     * @param {SS.Sound} deps.sound
+     * @param {SS.TiltSensor} deps.tilt
+     * @param {SS.Settings} deps.settings
+     */
+    constructor({ layout, tuning, input, sound, tilt, settings }) {
+      this.layout = layout;
+      this.tuning = tuning;
+      this.input = input;
+      this.sound = sound;
+      this.tilt = tilt;
+      this.settings = settings;
+
+      this.swarm = new SS.Swarm(layout);
+      this.mode = MODE.TITLE;
+      this.paused = false;
+      this.menuIndex = 0; // 0 = one player, 1 = two players
+      this.stage = 1;
+      this.players = [];
+      this.enemyShots = [];
+      this.particles = [];
+      this.popups = [];
+      this.banner = '';
+      this.time = 0;
+      this.modeTime = 0;
+      this.launchTimer = 0;
+      this.highScore = loadHighScore();
+      this.stars = createStars(layout, layout.width > 300 ? 150 : 70);
+    }
+
+    get twoPlayer() {
+      return this.players.length > 1;
+    }
+
+    /** True once a game has started (used by the Fire TV back button). */
+    isInGame() {
+      return this.mode !== MODE.TITLE;
+    }
+
+    /** The phone playfield height changed (rotation, browser bars). */
+    onResize() {
+      this.players.forEach((p) => (p.y = this.layout.height - SHIP.bottomOffset));
+      this.stars.forEach((star) => (star.y = Math.min(star.y, this.layout.height - 1)));
+    }
+
+    /** Pauses if a game is running (window hidden, settings opened...). */
+    pause() {
+      if (this.mode !== MODE.TITLE && this.mode !== MODE.OVER) this.paused = true;
+    }
+
+    /* ---------- main update ---------- */
+
+    update(dt) {
+      this.time += dt;
+      this.updateStars(dt);
+      this.updateEffects(dt);
+
+      if (this.input.wasPressed('KeyM')) this.toggleSound();
+
+      if (this.mode === MODE.TITLE) return this.updateTitle(dt);
+      if (this.mode === MODE.OVER) return this.updateGameOver(dt);
+
+      if (this.input.pausePressed || (this.paused && this.input.tapped)) this.paused = !this.paused;
+      if (this.paused) return;
+
+      this.modeTime += dt;
+      const drag = this.input.consumeDrag();
+      this.players.forEach((player) => this.updatePlayer(player, dt, drag));
+      this.swarm.update(dt, this.swarmContext());
+      this.updateEnemyShots(dt);
+      this.resolveCollisions();
+
+      if (this.players.every((p) => p.eliminated)) return this.endGame();
+      this.updateStageFlow(dt);
+    }
+
+    updateTitle(dt) {
+      this.swarm.clock += dt;
+      if (this.tuning.twoPlayerAllowed) {
+        if (this.input.wasPressed('Digit1')) this.menuIndex = 0;
+        if (this.input.wasPressed('Digit2')) this.menuIndex = 1;
+        if (this.input.menuMoved) {
+          this.menuIndex = 1 - this.menuIndex;
+          this.sound.play('menu');
+        }
+      } else {
+        this.menuIndex = 0;
+      }
+      this.input.consumeDrag();
+      if (this.input.confirmPressed) this.startGame(this.menuIndex + 1);
+    }
+
+    updateGameOver(dt) {
+      this.modeTime += dt;
+      this.swarm.update(dt, this.swarmContext());
+      if (this.modeTime > TIMING.gameOverInputDelay && this.input.confirmPressed) {
+        this.mode = MODE.TITLE;
+        this.players = [];
+        this.swarm.enemies = [];
+        this.enemyShots = [];
+      }
+    }
+
+    /* ---------- game flow ---------- */
+
+    startGame(playerCount) {
+      this.tilt.calibrate();
+      this.stage = 1;
+      this.players = [];
+      for (let i = 0; i < playerCount; i++) this.players.push(new Player(i, this.tuning, this.layout));
+      this.players.forEach((p) => (p.x = this.homeX(p)));
+      this.startStage();
+      this.sound.play('gameStart');
+    }
+
+    startStage() {
+      this.swarm.reset();
+      this.enemyShots = [];
+      this.players.forEach((p) => (p.shots = []));
+      this.setMode(MODE.READY);
+      this.launchTimer = 3;
+      this.banner = 'STAGE ' + this.stage;
+    }
+
+    setMode(mode, elapsed) {
+      this.mode = mode;
+      this.modeTime = elapsed || 0;
+    }
+
+    endGame() {
+      this.setMode(MODE.OVER);
+      this.paused = false;
+      saveHighScore(this.highScore);
+    }
+
+    updateStageFlow(dt) {
+      if (this.mode === MODE.READY) {
+        if (this.modeTime > TIMING.ready) {
+          this.setMode(MODE.PLAY);
+          this.banner = '';
+        }
+      } else if (this.mode === MODE.PLAY) {
+        this.launchTimer -= dt;
+        if (this.launchTimer <= 0 && this.players.some((p) => p.alive)) {
+          if (this.swarm.tryLaunch(this.stage, this.twoPlayer)) this.sound.play('dive');
+          this.launchTimer = this.nextLaunchDelay();
+        }
+        if (this.swarm.count === 0) {
+          this.setMode(MODE.CLEAR);
+          this.banner = 'STAGE CLEAR!';
+          this.sound.play('stageClear');
+        }
+      } else if (this.mode === MODE.CLEAR && this.modeTime > TIMING.clear) {
+        this.stage++;
+        this.startStage();
+      }
+    }
+
+    /** Attacks come faster in later stages, in co-op and when few enemies remain. */
+    nextLaunchDelay() {
+      const remaining = this.swarm.count;
+      let base = Math.max(0.7, 2.4 - this.stage * 0.14);
+      if (this.twoPlayer) base *= 0.8;
+      if (remaining <= 8) base = Math.min(base, 0.9);
+      if (remaining <= 3) base = 0.4;
+      return base * (0.6 + Math.random() * 0.7);
+    }
+
+    /* ---------- players ---------- */
+
+    homeX(player) {
+      if (!this.twoPlayer) return this.layout.width / 2;
+      return this.layout.width * (player.index ? 0.62 : 0.38);
+    }
+
+    updatePlayer(p, dt, drag) {
+      const controls = this.input.playerControls(p.index, this.twoPlayer);
+      const t = this.tuning;
+
+      if (p.alive && this.mode !== MODE.CLEAR) {
+        if (controls.left) p.x -= t.shipSpeed * dt;
+        if (controls.right) p.x += t.shipSpeed * dt;
+        if (p.index === 0) {
+          p.x += drag;
+          if (this.settings.get('tilt')) p.x += this.tilt.steering() * t.shipSpeed * this.settings.get('tiltSensitivity') * dt;
+        }
+        p.x = clamp(p.x, SHIP.margin, this.layout.width - SHIP.margin);
+
+        // presses wait briefly if all shot slots are busy, so no tap is lost
+        if (controls.fire > 0) {
+          p.queuedShots = Math.min(t.fireBufferMax, p.queuedShots + controls.fire);
+          p.queueTimer = t.fireBufferTime;
+        }
+        const canShoot = this.mode === MODE.PLAY || this.mode === MODE.READY;
+        if (p.queuedShots > 0 && canShoot && p.shots.length < t.maxShots) {
+          p.shots.push({ x: p.x, y: p.y - 7 });
+          p.queuedShots--;
+          this.sound.play('shot');
+        }
+      }
+
+      p.shots.forEach((shot) => (shot.y -= t.shotSpeed * dt));
+      p.shots = p.shots.filter((shot) => shot.y > -4);
+
+      if (p.queueTimer > 0) {
+        p.queueTimer -= dt;
+        if (p.queueTimer <= 0) p.queuedShots = 0;
+      }
+      if (!p.alive) p.queuedShots = 0;
+      if (p.invulnerable > 0) p.invulnerable -= dt;
+      if (!p.alive && p.lives > 0) this.updateRespawn(p, dt);
+    }
+
+    updateRespawn(p, dt) {
+      p.respawnTimer -= dt;
+      if (p.respawnTimer > 0) return;
+      if (this.twoPlayer) {
+        // co-op: the game carries on, the ship comes back with a short shield
+        this.respawn(p, this.tuning.coopInvulnerability);
+      } else if (this.swarm.countDiving() === 0) {
+        // solo: wait for the divers to go home, then show READY!
+        this.enemyShots = [];
+        this.respawn(p, this.tuning.soloInvulnerability);
+        if (this.swarm.count && this.mode !== MODE.CLEAR) {
+          this.setMode(MODE.READY, TIMING.ready - TIMING.respawnReady);
+          this.banner = 'READY!';
+        }
+      }
+    }
+
+    respawn(p, shield) {
+      p.alive = true;
+      p.x = this.homeX(p);
+      p.invulnerable = shield;
+    }
+
+    addScore(player, points) {
+      player.score += points;
+      if (player.score >= player.nextExtraLife) {
+        player.lives++;
+        player.nextExtraLife += this.tuning.extraLifeEvery;
+        this.sound.play('extraLife');
+        this.popups.push({ x: player.x, y: this.layout.height / 2, age: 0, text: 'EXTRA LIFE!', color: '#7dff8a' });
+      }
+      if (player.score > this.highScore) this.highScore = player.score;
+    }
+
+    killPlayer(p) {
+      if (!p.alive) return;
+      p.alive = false;
+      p.lives--;
+      p.respawnTimer = this.tuning.respawnDelay;
+      this.sound.play('playerHit');
+      const colors = p.index ? ['#7dff8a', '#ffd23f', '#2fe0c0', '#ffa630'] : ['#ffffff', '#39d5ff', '#ff5bd6', '#8a5bff'];
+      this.explode(p.x, p.y, colors, 40, 80);
+      if (p.lives <= 0 && this.twoPlayer) {
+        this.popups.push({ x: p.x, y: this.layout.height / 2 - 20, age: 0, text: p.label + ' OUT', color: '#ff3b5c' });
+      }
+    }
+
+    /* ---------- enemies and collisions ---------- */
+
+    swarmContext() {
+      return {
+        stage: this.stage,
+        attacking: this.mode === MODE.PLAY,
+        anyPlayerAlive: this.players.some((p) => p.alive),
+        target: (enemy) => this.nearestLivePlayer(enemy.x),
+        fire: (shot) => this.enemyShots.push(shot),
+      };
+    }
+
+    nearestLivePlayer(x) {
+      let best = null;
+      let bestDistance = Infinity;
+      this.players.forEach((p) => {
+        const distance = Math.abs(p.x - x);
+        if (p.alive && distance < bestDistance) {
+          best = p;
+          bestDistance = distance;
+        }
+      });
+      return best;
+    }
+
+    updateEnemyShots(dt) {
+      const W = this.layout.width;
+      const H = this.layout.height;
+      this.enemyShots.forEach((s) => {
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+      });
+      this.enemyShots = this.enemyShots.filter((s) => s.y < H + 5 && s.x > -5 && s.x < W + 5);
+    }
+
+    resolveCollisions() {
+      const enemies = this.swarm.enemies;
+      // player shots → enemies
+      this.players.forEach((p) => {
+        for (let s = p.shots.length - 1; s >= 0; s--) {
+          const shot = p.shots[s];
+          const hit = enemies.find((e) => Math.abs(shot.x - e.x) <= SS.ENEMY_TYPES[e.type].halfWidth && Math.abs(shot.y - e.y) <= 5);
+          if (hit) {
+            this.destroyEnemy(hit, p);
+            p.shots.splice(s, 1);
+          }
+        }
+      });
+      if (this.mode !== MODE.PLAY) return;
+      // enemy shots and divers → ships
+      this.players.forEach((p) => {
+        if (!p.alive || p.invulnerable > 0) return;
+        const shotIndex = this.enemyShots.findIndex((s) => Math.abs(s.x - p.x) < SHIP.hitHalfWidth && s.y > p.y - 5 && s.y < p.y + 6);
+        if (shotIndex >= 0) {
+          this.enemyShots.splice(shotIndex, 1);
+          this.killPlayer(p);
+          return;
+        }
+        const rammer = enemies.find((e) => e.state === 'dive' && Math.abs(e.x - p.x) < SHIP.collideX && Math.abs(e.y - p.y) < SHIP.collideY);
+        if (rammer) {
+          this.destroyEnemy(rammer, p);
+          this.killPlayer(p);
+        }
+      });
+    }
+
+    destroyEnemy(enemy, player) {
+      const type = SS.ENEMY_TYPES[enemy.type];
+      const result = this.swarm.destroy(enemy);
+      this.sound.play(enemy.type === 'queen' ? 'queenHit' : 'enemyHit');
+      this.explode(enemy.x, enemy.y, type.debris, enemy.type === 'queen' ? 26 : 16, enemy.type === 'queen' ? 70 : 55);
+      if (result.bonus) this.popups.push({ x: enemy.x, y: enemy.y, age: 0, text: String(result.points), color: player.shotColor });
+      this.addScore(player, result.points);
+    }
+
+    /* ---------- effects ---------- */
+
+    explode(x, y, colors, count, speed) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const velocity = (0.3 + Math.random()) * speed;
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * velocity,
+          vy: Math.sin(angle) * velocity,
+          age: 0,
+          life: 0.4 + Math.random() * 0.5,
+          color: colors[i % colors.length],
+        });
+      }
+    }
+
+    updateEffects(dt) {
+      this.particles = this.particles.filter((p) => {
+        p.age += dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.98;
+        p.vy *= 0.98;
+        return p.age < p.life;
+      });
+      this.popups = this.popups.filter((p) => {
+        p.age += dt;
+        p.y -= 10 * dt;
+        return p.age < 1.3;
+      });
+    }
+
+    updateStars(dt) {
+      const speed = this.mode === MODE.TITLE ? 0.6 : 1;
+      this.stars.forEach((star) => {
+        star.y += star.speed * dt * speed;
+        if (star.y > this.layout.height) {
+          star.y = 0;
+          star.x = Math.random() * this.layout.width;
+        }
+      });
+    }
+
+    toggleSound() {
+      this.sound.muted = !this.sound.muted;
+      this.settings.set('audio', !this.sound.muted);
+    }
+  }
+
+  function createStars(layout, count) {
+    const stars = [];
+    for (let i = 0; i < count; i++) {
+      stars.push({
+        x: Math.random() * layout.width,
+        y: Math.random() * layout.height,
+        speed: 10 + Math.random() * 30,
+        color: STAR_COLORS[i % STAR_COLORS.length],
+        twinkle: Math.random() * 6,
+      });
+    }
+    return stars;
+  }
+
+  function loadHighScore() {
+    const current = storage.get(STORAGE_KEYS.highScore, null);
+    if (typeof current === 'number') return current;
+    const legacy = storage.get(STORAGE_KEYS.legacyHighScore, 0);
+    return typeof legacy === 'number' ? legacy : parseInt(legacy, 10) || 0;
+  }
+
+  function saveHighScore(value) {
+    storage.set(STORAGE_KEYS.highScore, value);
+  }
+
+  SS.MODE = MODE;
+  SS.Game = Game;
+})(window.StellarSwarm = window.StellarSwarm || {});

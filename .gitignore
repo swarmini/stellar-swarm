@@ -1,0 +1,9 @@
+# build output (published as GitHub release assets, not committed)
+dist/
+
+# signing keys must never be committed
+*.keystore
+*.jks
+
+node_modules/
+.DS_Store

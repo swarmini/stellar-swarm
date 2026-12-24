@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<!--
+  Stellar Swarm
+  Copyright (C) 2026 Mario Ruggieri
+
+  This program is free software: you can redistribute it and/or modify it
+  under the terms of the GNU Affero General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or (at your
+  option) any later version. It is distributed WITHOUT ANY WARRANTY; see the
+  GNU Affero General Public License for details:
+  https://www.gnu.org/licenses/agpl-3.0.html
+
+  Font: Press Start 2P, SIL Open Font License 1.1.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Swarm">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Stellar Swarm: an original 80s-style arcade space shooter for keyboard, game controllers, touch and Fire TV.">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<title>Stellar Swarm</title>
+<meta name="claude:search" content="Stellar Swarm is an original 80s-style arcade space shooter: steer a ship along the bottom of the screen and blast a swaying alien formation whose queens dive with wasp escorts. One player or two-player co-op, keyboard or game controller, touch and tilt controls on phones, scores, high score, extra lives and rising stages. Glowing pixel art on a starfield, fullscreen: portrait on phones, 16:9 on computers and Fire TV.">
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="Game screen"></canvas>
+
+<div id="touch-buttons">
+  <button type="button" id="settings-button" class="round-button" aria-label="Settings">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+  </button>
+  <button type="button" id="pause-button" class="round-button" aria-label="Pause">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="#fff" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2"/></svg>
+  </button>
+</div>
+
+<div id="settings" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="dialog">
+    <h2 id="settings-title">Settings</h2>
+    <label class="setting"><span>Tilt steering<small>tilt the phone to move</small></span><input type="checkbox" id="setting-tilt" class="switch"></label>
+    <label class="setting stacked"><span>Tilt sensitivity</span><input type="range" id="setting-sensitivity" min="0.5" max="2" step="0.25"></label>
+    <p id="tilt-status" role="status"></p>
+    <button type="button" id="tilt-permission" hidden>Enable motion sensors</button>
+    <label class="setting"><span>Sound</span><input type="checkbox" id="setting-audio" class="switch"></label>
+    <button type="button" id="settings-close">Close</button>
+    <p class="source">Free software (AGPL-3.0): <a href="https://github.com/MarioRuggieri/stellar-swarm" target="_blank" rel="noopener">source code</a></p>
+  </div>
+</div>
+
+<aside id="help">
+  <h2>Keyboard</h2>
+  <p><b>Arrows</b> or <b>A D</b> move<br><b>Space</b>, <b>Z</b> or <b>↑</b> fire<br><b>Enter</b> start<br><b>P</b> or <b>Esc</b> pause<br><b>M</b> sound on/off<br><b>F</b> fullscreen</p>
+  <h2>Two players</h2>
+  <p>P1: <b>A D</b> move, <b>W</b> or <b>Space</b> fire<br>P2: <b>← →</b> move, <b>↑</b> fire<br>Two controllers: the first is P1, the second P2</p>
+  <h2>Controller</h2>
+  <p><b>D-pad</b> or <b>left stick</b> move<br><b>Face buttons</b> or <b>shoulders</b> fire<br><b>Start</b> / <b>Menu</b> / <b>Options</b> start / pause</p>
+  <p><button id="fullscreen" type="button">Fullscreen (F)</button></p>
+  <p id="pad-status">No controller: press any button on your controller to connect it.</p>
+  <p class="source">Free software (AGPL-3.0): <a href="https://github.com/MarioRuggieri/stellar-swarm" target="_blank" rel="noopener">source code</a></p>
+</aside>
+
+<!-- Plain scripts in dependency order (ES modules do not load from file://). -->
+<script src="js/util.js"></script>
+<script src="js/config.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/tilt.js"></script>
+<script src="js/input.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/swarm.js"></script>
+<script src="js/game.js"></script>
+<script src="js/render.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
