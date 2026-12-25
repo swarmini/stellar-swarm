@@ -1,44 +1,82 @@
-# Stellar Swarm
+<div align="center">
 
-**[▶ Play in your browser](https://swarmini.github.io/stellar-swarm/)** ·
-[Downloads (Mac app, Fire TV APK)](https://github.com/swarmini/stellar-swarm/releases/latest)
+<img src="docs/images/banner.png" alt="Stellar Swarm" width="100%">
 
-An original 80s-style arcade space shooter. A swaying alien formation sends
-queens diving at you with wasp escorts; shoot the escorts first for a bigger
-bonus. One player or two-player co-op, rising stages, extra lives and a saved
-high score. All sprites and sounds are original and generated in code.
+<br>
 
-| Platform | Format | Controls |
-|---|---|---|
-| Computer (macOS, Windows, Linux) | 16:9, drawn at 1920×1080 | keyboard, up to two game controllers |
-| Fire TV / Android TV | 16:9 | up to two Bluetooth controllers, the TV remote |
-| Phone | portrait, fills the screen | drag or tilt to move, tap to fire |
+**An original 80s-style arcade space shooter for the browser, Mac, iPhone and Fire TV.**
 
-Two-player mode is available on computers and Fire TV only.
+[![Play now](https://img.shields.io/badge/%E2%96%B6%20PLAY%20NOW-in%20your%20browser-ffd23f?style=for-the-badge&labelColor=17102f)](https://swarmini.github.io/stellar-swarm/)
+[![Latest release](https://img.shields.io/github/v/release/swarmini/stellar-swarm?style=for-the-badge&label=download&color=8a5bff&labelColor=17102f)](https://github.com/swarmini/stellar-swarm/releases/latest)
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-39d5ff?style=for-the-badge&labelColor=17102f)](LICENSE)
 
-## Controls
+![Web](https://img.shields.io/badge/web-any%20modern%20browser-2fe0c0?style=flat-square&labelColor=17102f)
+![macOS](https://img.shields.io/badge/macOS-10.13%2B-2fe0c0?style=flat-square&labelColor=17102f)
+![iPhone](https://img.shields.io/badge/iPhone-touch%20%2B%20tilt-2fe0c0?style=flat-square&labelColor=17102f)
+![Fire TV](https://img.shields.io/badge/Fire%20TV-APK-2fe0c0?style=flat-square&labelColor=17102f)
+![No dependencies](https://img.shields.io/badge/dependencies-none-2fe0c0?style=flat-square&labelColor=17102f)
 
-**Keyboard:** arrows or A/D move · Space, Z or ↑ fire · Enter start ·
-P or Esc pause · M sound · F fullscreen.
-Two players share the keyboard: P1 uses A/D + W/Space, P2 the arrows + ↑.
+<br>
 
-**Controller:** d-pad or left stick move · face buttons or shoulders fire ·
-Start start/pause (Options on PlayStation, Menu on Xbox). On Fire TV the
-right face button (B, or Circle on PlayStation) pauses, or quits from the
-title screen. The first controller is P1, the second P2.
+<img src="docs/images/gameplay.gif" alt="Gameplay: the ship dodges diving aliens and shoots the swarm" width="720">
 
-Works with controllers that browsers recognise as standard gamepads, such as
-PlayStation, Xbox, 8BitDo and MFi controllers; on Fire TV, with controllers
-that Android reports as gamepads. Some generic controllers may map buttons
-differently.
+</div>
 
-**Phone:** drag anywhere to steer, tap anywhere to fire (two fingers work).
-Tilt steering can be turned off in Settings (gear, top right). On iPhone,
-Safari asks for motion-sensor permission on the first tap.
+<br>
 
-Every shot needs its own press: holding fire never auto-fires.
+A swaying alien swarm hangs over your ship. Queens break formation and dive at
+you with wasp escorts: shoot the escorts first and the queen is worth double or
+triple. Clear the swarm to reach the next, faster stage.
 
-## Project layout
+## ✨ Features
+
+- 🎮 **Play anywhere.** Keyboard, game controllers, touch, tilt and the Fire TV remote.
+- 👾 **Two-player co-op** on computers and Fire TV, each with their own ship, score and lives.
+- 📱 **Made for phones too.** A portrait playfield that fills the screen: drag or tilt to steer, tap to fire.
+- 🕹️ **Arcade feel.** One shot per press (no auto-fire), rising stages, extra lives, saved high score.
+- 🎨 **100% original.** Pixel art and sound effects are generated in code; no image or audio files.
+- 📦 **No dependencies, no build step.** Plain HTML, CSS and JavaScript; works offline.
+
+## 🖼️ Screenshots
+
+<table>
+  <tr>
+    <th>Computer & Fire TV (16:9)</th>
+    <th>Phone (portrait)</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/screenshot-desktop.png" alt="Desktop screenshot" width="560"></td>
+    <td><img src="docs/images/screenshot-phone.png" alt="Phone screenshot" width="220"></td>
+  </tr>
+</table>
+
+## 🚀 Get the game
+
+| Platform | How |
+|---|---|
+| 🌐 **Browser** | Play at **<https://swarmini.github.io/stellar-swarm/>** (Safari, Chrome, Firefox, Edge). |
+| 🍎 **Mac** | Download `StellarSwarm-mac.zip` from the [latest release](https://github.com/swarmini/stellar-swarm/releases/latest), unzip, then right-click the app → **Open** the first time (it is unsigned). |
+| 📱 **iPhone** | Open the game in Safari → **Share** → **Add to Home Screen**, then launch it from the icon to play fullscreen with tilt steering. |
+| 📺 **Fire TV** | Enable *Install unknown apps* for **Downloader**, then enter:<br>`https://github.com/swarmini/stellar-swarm/releases/latest/download/StellarSwarm.apk` |
+
+## 🎮 Controls
+
+| | Move | Fire | Start / pause |
+|---|---|---|---|
+| **Keyboard** | ← → or A D | Space, Z or ↑ | Enter / P or Esc |
+| **Controller** | D-pad or left stick | Face buttons or shoulders | Start (Options, Menu) |
+| **Phone** | Drag anywhere or tilt | Tap anywhere | ⏸ button, top right |
+| **Fire TV remote** | ← → | Select | Menu / Back pauses |
+
+- **Two players** share the keyboard (P1: A D + W/Space, P2: ← → + ↑) or use two controllers (the first is P1).
+- **M** toggles sound, **F** toggles fullscreen. On phones, the ⚙ button opens settings (tilt, sensitivity, sound).
+- Works with controllers that browsers recognise as standard gamepads, such as PlayStation, Xbox, 8BitDo and MFi.
+  Some generic controllers may map buttons differently.
+
+<details>
+<summary><h2>🛠️ Development</h2></summary>
+
+### Project layout
 
 ```
 web/                  the game (open web/index.html directly, no build step)
@@ -59,11 +97,14 @@ web/                  the game (open web/index.html directly, no build step)
   icons/
 android/              Fire TV / Android TV WebView wrapper (Java, no Gradle)
 macos/                .app bundle template for the Mac download
+docs/images/          README artwork, rendered from the game
 tools/
   bundle.py           inlines web/ into one self-contained HTML file
   build-all.sh        builds everything into dist/
   render-art.js       renders icons and the Fire TV banner from the game sprite
   finish-art.py       shrinks the rendered PNGs and builds macos/icon.icns
+  render-readme-art.js  renders the README banner, screenshots and GIF frames
+  frames-to-gif.py    assembles the gameplay GIF
 tests/e2e.js          Playwright checks for desktop, phone, tilt and Fire TV
 .github/workflows/    pages.yml publishes web/ to GitHub Pages on every push to main;
                       release.yml attaches the downloads to each published release
@@ -77,7 +118,7 @@ Android assets, where browsers refuse ES modules.
 `Input` turns every device into the same press/held queries. Tuning numbers
 (ship and shot speed, shots on screen, lives) live in `config.js`.
 
-## Building
+### Building
 
 ```bash
 tools/build-all.sh
@@ -95,7 +136,7 @@ with a local debug key; set `KEYSTORE`, `KEYSTORE_PASS` and `KEY_ALIAS` to
 use your own. Keep the same key for every release, or Android will refuse
 to update an installed copy.
 
-## Testing
+### Testing
 
 ```bash
 npm install
@@ -105,19 +146,17 @@ npm test
 runs the Playwright checks against both the source and the bundled file
 (`npm test` expects `tools/build-all.sh` to have run first).
 
-## Installing
+### README artwork
 
-- **Computer:** play at <https://swarmini.github.io/stellar-swarm/>, or open
-  `web/index.html` in Safari, Chrome or Firefox.
-- **Mac app:** download `StellarSwarm-mac.zip` from the
-  [latest release](https://github.com/swarmini/stellar-swarm/releases/latest) and unzip it;
-  first launch with right-click → Open (the app is unsigned).
-- **iPhone:** open <https://swarmini.github.io/stellar-swarm/> in Safari → Share →
-  *Add to Home Screen* to play fullscreen with tilt steering.
-- **Fire TV:** enable *Install unknown apps* for Downloader, then enter
-  `https://github.com/swarmini/stellar-swarm/releases/latest/download/StellarSwarm.apk`.
+```bash
+node tools/render-readme-art.js && python3 tools/frames-to-gif.py
+```
 
-## License
+re-renders `docs/images/` from the current game (deterministic: same output every run).
+
+</details>
+
+## 📜 License
 
 Copyright (C) 2026 Mario Ruggieri.
 
@@ -127,7 +166,7 @@ study, modify and share it, including commercially, as long as anyone who
 receives a copy, or plays a modified version over a network, can get the
 complete source code under the same license.
 
-## Credits
+## 🙏 Credits
 
 Font: [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) by
 CodeMan38, SIL Open Font License 1.1 (`web/fonts/PressStart2P-OFL.txt`).
