@@ -94,6 +94,11 @@
       s.noise(1.2, 0.35, 2500);
       s.tone(300, 30, 1.1, 'sawtooth', 0.08);
     },
+    powerUp: (s) => [523, 659, 784, 1047, 1319].forEach((f, i) => s.tone(f, f * 1.01, 0.08, 'square', 0.04, i * 0.05)),
+    shieldHit: (s) => {
+      s.tone(1200, 200, 0.35, 'triangle', 0.08);
+      s.noise(0.2, 0.1, 6000);
+    },
     dive: (s) => s.tone(1800, 500, 0.6, 'sine', 0.025),
     extraLife: (s) => [784, 988, 1175, 1568].forEach((f, i) => s.tone(f, f, 0.12, 'square', 0.04, i * 0.1)),
     gameStart: (s) =>

@@ -32,8 +32,10 @@ triple. Clear the swarm to reach the next, faster stage.
 
 - 🎮 **Play anywhere.** Keyboard, game controllers, touch, tilt and the Fire TV remote.
 - 👾 **Two-player co-op** on computers and Fire TV, each with their own ship, score and lives.
-- 📱 **Made for phones too.** A portrait playfield that fills the screen: drag or tilt to steer, tap to fire.
-- 🕹️ **Arcade feel.** One shot per press (no auto-fire), rising stages, extra lives, saved high score.
+- 📱 **One-hand play on phones.** Steer with your thumb (or by tilting); the ship fires by itself.
+  Shot-down aliens drop power-ups (**R**apid fire, **T**win shots, **S**hield), and the game
+  adapts its difficulty to how you play.
+- 🕹️ **Arcade feel on computers and TV.** One shot per press (no auto-fire), rising stages, extra lives, saved high score.
 - 🎨 **100% original.** Pixel art and sound effects are generated in code; no image or audio files.
 - 📦 **No dependencies, no build step.** Plain HTML, CSS and JavaScript; works offline.
 
@@ -65,11 +67,15 @@ triple. Clear the swarm to reach the next, faster stage.
 |---|---|---|---|
 | **Keyboard** | ← → or A D | Space, Z or ↑ | Enter / P or Esc |
 | **Controller** | D-pad or left stick | Face buttons or shoulders | Start (Options, Menu) |
-| **Phone** | Drag anywhere or tilt | Tap anywhere | ⏸ button, top right |
+| **Phone** | Drag anywhere or tilt | Automatic | ⏸ button, right edge |
 | **Fire TV remote** | ← → | Select | Menu / Back pauses |
 
 - **Two players** share the keyboard (P1: A D + W/Space, P2: ← → + ↑) or use two controllers (the first is P1).
 - **M** toggles sound, **F** toggles fullscreen. On phones, the ⚙ button opens settings (tilt, sensitivity, sound).
+- **Phone power-ups:** <img src="docs/images/capsule-rapid.png" height="14" alt="R"> Rapid fires faster (5 levels),
+  <img src="docs/images/capsule-twin.png" height="14" alt="T"> Twin adds a second, then a third spread shot,
+  <img src="docs/images/capsule-shield.png" height="14" alt="S"> Shield absorbs one hit. Losing a ship costs one level of Rapid and Twin.
+- **Adaptive difficulty (phone):** clean, quick stages make the swarm faster and more aggressive; losing ships eases it off.
 - Works with controllers that browsers recognise as standard gamepads, such as PlayStation, Xbox, 8BitDo and MFi.
   Some generic controllers may map buttons differently.
 
@@ -90,6 +96,8 @@ web/                  the game (open web/index.html directly, no build step)
   js/input.js         keyboard, gamepads, touch and Fire TV bridge → actions
   js/settings.js      persisted settings and the settings dialog
   js/swarm.js         enemy formation, dive attacks, scoring
+  js/powerups.js      phone power-ups: drops, capsules, upgrades
+  js/difficulty.js    adaptive threat level (phone)
   js/game.js          game rules and state machine (no DOM access)
   js/render.js        draws the game state on the canvas
   js/main.js          wiring, canvas sizing, fullscreen, frame loop
@@ -116,7 +124,8 @@ Android assets, where browsers refuse ES modules.
 
 `Game` holds the rules and never touches the DOM; `Renderer` only draws;
 `Input` turns every device into the same press/held queries. Tuning numbers
-(ship and shot speed, shots on screen, lives) live in `config.js`.
+(ship and shot speed, shots on screen, lives, which platforms use auto-fire,
+power-ups and adaptive difficulty) live in `config.js`.
 
 ### Building
 

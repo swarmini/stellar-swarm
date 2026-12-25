@@ -5,6 +5,7 @@
  *   docs/images/gameplay.gif          short desktop gameplay clip (needs tools/frames-to-gif.py)
  *   docs/images/screenshot-desktop.png
  *   docs/images/screenshot-phone.png
+ *   docs/images/capsule-{rapid,twin,shield}.png
  *
  *   node tools/render-readme-art.js && python3 tools/frames-to-gif.py
  *
@@ -174,6 +175,21 @@ async function renderBanner(page) {
   }
   await playUntilShipVisible(desktop);
   await canvasPng(desktop, path.join(outDir, 'screenshot-desktop.png'));
+
+  // power-up capsule icons for the README controls section
+  for (const type of ['rapid', 'twin', 'shield']) {
+    const icon = await desktop.evaluate((t) => {
+      const c = document.createElement('canvas');
+      c.width = 56;
+      c.height = 56;
+      const r = new StellarSwarm.Renderer(c, { width: 14, height: 14, scale: 4 }, StellarSwarm.sprites.buildSprites(), {});
+      r.ctx.setTransform(4, 0, 0, 4, 0, 0);
+      r.ctx.imageSmoothingEnabled = false;
+      r.drawCapsule(t, 7, 7);
+      return c.toDataURL('image/png');
+    }, type);
+    fs.writeFileSync(path.join(outDir, 'capsule-' + type + '.png'), Buffer.from(icon.split(',')[1], 'base64'));
+  }
 
   // phone
   const phone = await openGame(browser, Object.assign({}, devices['iPhone 12']));

@@ -43,6 +43,10 @@
       this.score = 0;
       this.nextExtraLife = tuning.firstExtraLife;
       this.shots = [];
+      this.fireTimer = 0; // auto-fire countdown
+      this.rapid = 0; // power-up levels (phone mode)
+      this.twin = 0;
+      this.shield = false;
       this.queuedShots = 0;
       this.queueTimer = 0;
       this.invulnerable = 0;
@@ -78,6 +82,8 @@
       this.settings = settings;
 
       this.swarm = new SS.Swarm(layout);
+      this.powerUps = new SS.PowerUps(layout);
+      this.difficulty = new SS.Difficulty(tuning.adaptiveDifficulty);
       this.mode = MODE.TITLE;
       this.paused = false;
       this.menuIndex = 0; // 0 = one player, 1 = two players
@@ -133,6 +139,8 @@
       const drag = this.input.consumeDrag();
       this.players.forEach((player) => this.updatePlayer(player, dt, drag));
       this.swarm.update(dt, this.swarmContext());
+      if (this.tuning.powerUps) this.powerUps.update(dt, this.players, (p, type) => this.collectPowerUp(p, type));
+      if (this.mode === MODE.PLAY) this.difficulty.tick(dt);
       this.updateEnemyShots(dt);
       this.resolveCollisions();
 
@@ -172,6 +180,7 @@
     startGame(playerCount) {
       this.tilt.calibrate();
       this.stage = 1;
+      this.difficulty.reset();
       this.players = [];
       for (let i = 0; i < playerCount; i++) this.players.push(new Player(i, this.tuning, this.layout));
       this.players.forEach((p) => (p.x = this.homeX(p)));
@@ -181,6 +190,8 @@
 
     startStage() {
       this.swarm.reset();
+      this.powerUps.reset();
+      this.difficulty.startStage();
       this.enemyShots = [];
       this.players.forEach((p) => (p.shots = []));
       this.setMode(MODE.READY);
@@ -208,10 +219,11 @@
       } else if (this.mode === MODE.PLAY) {
         this.launchTimer -= dt;
         if (this.launchTimer <= 0 && this.players.some((p) => p.alive)) {
-          if (this.swarm.tryLaunch(this.stage, this.twoPlayer)) this.sound.play('dive');
+          if (this.swarm.tryLaunch(this.threat, this.twoPlayer)) this.sound.play('dive');
           this.launchTimer = this.nextLaunchDelay();
         }
         if (this.swarm.count === 0) {
+          this.difficulty.onStageCleared();
           this.setMode(MODE.CLEAR);
           this.banner = 'STAGE CLEAR!';
           this.sound.play('stageClear');
@@ -225,11 +237,16 @@
     /** Attacks come faster in later stages, in co-op and when few enemies remain. */
     nextLaunchDelay() {
       const remaining = this.swarm.count;
-      let base = Math.max(0.7, 2.4 - this.stage * 0.14);
+      let base = Math.max(0.7, 2.4 - this.threat * 0.14);
       if (this.twoPlayer) base *= 0.8;
       if (remaining <= 8) base = Math.min(base, 0.9);
       if (remaining <= 3) base = 0.4;
       return base * (0.6 + Math.random() * 0.7);
+    }
+
+    /** Enemy aggression level: the stage, scaled by skill when difficulty adapts. */
+    get threat() {
+      return this.difficulty.threat(this.stage);
     }
 
     /* ---------- players ---------- */
@@ -252,21 +269,31 @@
         }
         p.x = clamp(p.x, SHIP.margin, this.layout.width - SHIP.margin);
 
-        // presses wait briefly if all shot slots are busy, so no tap is lost
-        if (controls.fire > 0) {
-          p.queuedShots = Math.min(t.fireBufferMax, p.queuedShots + controls.fire);
-          p.queueTimer = t.fireBufferTime;
-        }
         const canShoot = this.mode === MODE.PLAY || this.mode === MODE.READY;
-        if (p.queuedShots > 0 && canShoot && p.shots.length < t.maxShots) {
-          p.shots.push({ x: p.x, y: p.y - 7 });
-          p.queuedShots--;
-          this.sound.play('shot');
+        if (t.autoFire) {
+          p.fireTimer -= dt;
+          if (canShoot && p.fireTimer <= 0 && p.shots.length < t.maxShots) {
+            this.fireVolley(p);
+            p.fireTimer = SS.PowerUps.fireInterval(p);
+          }
+        } else {
+          // presses wait briefly if all shot slots are busy, so no press is lost
+          if (controls.fire > 0) {
+            p.queuedShots = Math.min(t.fireBufferMax, p.queuedShots + controls.fire);
+            p.queueTimer = t.fireBufferTime;
+          }
+          if (p.queuedShots > 0 && canShoot && p.shots.length < t.maxShots) {
+            this.fireVolley(p);
+            p.queuedShots--;
+          }
         }
       }
 
-      p.shots.forEach((shot) => (shot.y -= t.shotSpeed * dt));
-      p.shots = p.shots.filter((shot) => shot.y > -4);
+      p.shots.forEach((shot) => {
+        shot.x += shot.vx * dt;
+        shot.y -= t.shotSpeed * dt;
+      });
+      p.shots = p.shots.filter((shot) => shot.y > -4 && shot.x > -4 && shot.x < this.layout.width + 4);
 
       if (p.queueTimer > 0) {
         p.queueTimer -= dt;
@@ -275,6 +302,18 @@
       if (!p.alive) p.queuedShots = 0;
       if (p.invulnerable > 0) p.invulnerable -= dt;
       if (!p.alive && p.lives > 0) this.updateRespawn(p, dt);
+    }
+
+    fireVolley(p) {
+      SS.PowerUps.volley(p).forEach((v) => p.shots.push({ x: p.x + v.dx, y: p.y - 7, vx: v.vx }));
+      this.sound.play('shot');
+    }
+
+    collectPowerUp(p, type) {
+      SS.PowerUps.apply(p, type);
+      const info = SS.POWER_UP_TYPES[type];
+      this.popups.push({ x: p.x, y: p.y - 18, age: 0, text: info.label, color: info.color });
+      this.sound.play('powerUp');
     }
 
     updateRespawn(p, dt) {
@@ -313,7 +352,17 @@
 
     killPlayer(p) {
       if (!p.alive) return;
+      if (p.shield) {
+        // the shield takes the hit instead of the ship
+        p.shield = false;
+        p.invulnerable = 1;
+        this.sound.play('shieldHit');
+        this.explode(p.x, p.y, ['#39d5ff', '#e8f4ff'], 20, 60);
+        return;
+      }
       p.alive = false;
+      SS.PowerUps.downgrade(p);
+      this.difficulty.onShipLost();
       p.lives--;
       p.respawnTimer = this.tuning.respawnDelay;
       this.sound.play('playerHit');
@@ -328,7 +377,7 @@
 
     swarmContext() {
       return {
-        stage: this.stage,
+        threat: this.threat,
         attacking: this.mode === MODE.PLAY,
         anyPlayerAlive: this.players.some((p) => p.alive),
         target: (enemy) => this.nearestLivePlayer(enemy.x),
@@ -397,6 +446,7 @@
       this.explode(enemy.x, enemy.y, type.debris, enemy.type === 'queen' ? 26 : 16, enemy.type === 'queen' ? 70 : 55);
       if (result.bonus) this.popups.push({ x: enemy.x, y: enemy.y, age: 0, text: String(result.points), color: player.shotColor });
       this.addScore(player, result.points);
+      if (this.tuning.powerUps) this.powerUps.maybeDrop(enemy, player);
     }
 
     /* ---------- effects ---------- */

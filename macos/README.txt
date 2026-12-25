@@ -32,8 +32,10 @@ browsers only detect a controller after its first button press.
 Chrome is the most reliable browser for controllers.
 
 PHONES
-Phones get a portrait playfield: tilt the phone or drag a finger to move,
-tap to fire. Top right: settings (tilt on/off, sensitivity, sound) and pause.
+Phones get a one-hand portrait mode: drag a finger or tilt the phone to move,
+the ship fires by itself. Shot-down aliens drop power-ups (R rapid fire,
+T twin shots, S shield) and the difficulty adapts to how you play.
+Right edge: pause and settings (tilt on/off, sensitivity, sound).
 
 LICENSE
 Copyright (C) 2026 Mario Ruggieri.

@@ -24,6 +24,8 @@
     cyan: '#39d5ff',
     green: '#7dff8a',
     enemyShot: '#ff5bd6',
+    white: '#ffffff',
+    capsuleInk: '#17102f',
     flame: '#ffa630',
   };
 
@@ -66,6 +68,7 @@
       this.drawEnemies(game);
       this.drawEnemyShots(game);
       this.drawPlayers(game);
+      this.drawCapsules(game);
       this.drawEffects(game);
       this.drawHud(game);
       this.drawOverlays(game);
@@ -138,6 +141,7 @@
         const flashing = p.invulnerable > 0 && this.blink(12);
         if (p.alive && !flashing) {
           this.sprite(this.sprites.ships[p.index], p.x, p.y);
+          if (p.shield) this.drawShield(p.x, p.y, game.time);
           if (this.blink(20)) {
             ctx.fillStyle = COLORS.flame;
             ctx.fillRect(Math.round(p.x) - 1, p.y + 6, 1, 2);
@@ -150,6 +154,41 @@
         ctx.fillStyle = p.shotColor;
         p.shots.forEach((shot) => ctx.fillRect(Math.round(shot.x), Math.round(shot.y), 1, 5));
       });
+    }
+
+    /** Power-up capsule: a coloured disc with its letter. */
+    drawCapsule(type, x, y) {
+      const info = SS.POWER_UP_TYPES[type];
+      const ctx = this.ctx;
+      ctx.fillStyle = info.color;
+      ctx.beginPath();
+      ctx.arc(Math.round(x), Math.round(y), 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = COLORS.white;
+      ctx.fillRect(Math.round(x) - 3, Math.round(y) - 4, 2, 1);
+      ctx.save();
+      ctx.font = '6px ' + FONT;
+      ctx.textBaseline = 'middle';
+      this.text(info.letter, Math.round(x) + 0.5, Math.round(y) + 0.5, COLORS.capsuleInk, 'center');
+      ctx.restore();
+    }
+
+    drawCapsules(game) {
+      game.powerUps.capsules.forEach((c) => {
+        // blink for the last moments before it leaves the screen
+        if (c.y < this.layout.height - 20 || !this.blink(10)) this.drawCapsule(c.type, c.x, c.y);
+      });
+    }
+
+    drawShield(x, y, time) {
+      const ctx = this.ctx;
+      ctx.strokeStyle = COLORS.cyan;
+      ctx.globalAlpha = 0.55 + Math.sin(time * 8) * 0.25;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(Math.round(x) + 0.5, Math.round(y) + 0.5, 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
     }
 
     drawEffects(game) {
@@ -234,8 +273,18 @@
         this.sprite(this.sprites.enemies[type][frame], left, (108 + i * 17) * k);
         this.text(line, left + 16, (104 + i * 17) * k, '#e8e4ff');
       });
-      this.text('PARKED / DIVING', cx, 174 * k, COLORS.muted, 'center');
-      this.text('ESCORTS FIRST: QUEEN x2 x3', cx, 187 * k, COLORS.gold, 'center');
+      if (game.tuning.powerUps) {
+        // phone: power-up legend instead of the scoring notes
+        this.text('CATCH POWER-UPS', cx, 172 * k, COLORS.muted, 'center');
+        [['rapid', 'FAST'], ['twin', 'TWIN'], ['shield', 'SHIELD']].forEach(([type, label], i) => {
+          const x = cx - 78 + i * 56;
+          this.drawCapsule(type, x, 190 * k);
+          this.text(label, x + 9, 186 * k, SS.POWER_UP_TYPES[type].color);
+        });
+      } else {
+        this.text('PARKED / DIVING', cx, 174 * k, COLORS.muted, 'center');
+        this.text('ESCORTS FIRST: QUEEN x2 x3', cx, 187 * k, COLORS.gold, 'center');
+      }
 
       if (game.tuning.twoPlayerAllowed) {
         ['1 PLAYER', '2 PLAYERS'].forEach((label, i) => {
@@ -248,7 +297,7 @@
         this.sprite(this.sprites.ships[0], cx, 212 * k);
         if (this.platform.touch) {
           this.text(game.settings.get('tilt') ? 'TILT OR DRAG TO MOVE' : 'DRAG TO MOVE', cx, 226 * k, COLORS.cyan, 'center');
-          this.text('TAP TO FIRE', cx, 236 * k, COLORS.cyan, 'center');
+          this.text(game.tuning.autoFire ? 'AUTO-FIRE IS ON' : 'TAP TO FIRE', cx, 236 * k, COLORS.cyan, 'center');
         }
       }
 

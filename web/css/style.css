@@ -151,6 +151,19 @@ body.touch #touch-buttons {
   display: flex;
 }
 
+/* pause only makes sense during a game */
+body:not(.in-game) #pause-button {
+  display: none;
+}
+
+/* one-hand play on phones: during a game the buttons sit on the right edge,
+   within reach of the thumb but above the strip where the ship flies */
+body.phone.in-game #touch-buttons {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom) + 30vh);
+  flex-direction: column-reverse;
+}
+
 .round-button {
   display: flex;
   align-items: center;

@@ -105,15 +105,15 @@
 
     /* ---------- attacks ---------- */
 
-    launch(enemy, dir, stage) {
+    launch(enemy, dir, threat) {
       enemy.state = 'dive';
       enemy.phase = 0;
       enemy.time = 0;
       enemy.turned = 0;
       enemy.angle = -Math.PI / 2;
       enemy.dir = dir || (enemy.col < this.layout.columns / 2 ? -1 : 1);
-      enemy.speed = DIVE.baseSpeed + stage * DIVE.speedPerStage + (enemy.type === 'queen' ? DIVE.queenExtraSpeed : 0);
-      enemy.shotsLeft = 1 + Math.min(3, Math.floor(stage / 2)) + (enemy.type === 'queen' ? 1 : 0);
+      enemy.speed = DIVE.baseSpeed + threat * DIVE.speedPerStage + (enemy.type === 'queen' ? DIVE.queenExtraSpeed : 0);
+      enemy.shotsLeft = 1 + Math.min(3, Math.floor(threat / 2)) + (enemy.type === 'queen' ? 1 : 0);
       enemy.fireTimer = 0.4 + Math.random() * 0.6;
       enemy.leader = null;
     }
@@ -122,15 +122,15 @@
      * Sends one attack wave if the dive limit allows it.
      * @returns {boolean} true when something launched (caller plays the sound)
      */
-    tryLaunch(stage, twoPlayer) {
+    tryLaunch(threat, twoPlayer) {
       const parked = this.enemies.filter((e) => e.state === 'formation');
       if (!parked.length) return false;
-      const maxDivers = Math.min(6, 2 + Math.floor(stage / 2)) + (twoPlayer ? 2 : 0);
+      const maxDivers = Math.min(6, 2 + Math.floor(threat / 2)) + (twoPlayer ? 2 : 0);
       if (this.countDiving() >= maxDivers) return false;
 
       const queens = parked.filter((e) => e.type === 'queen');
       if (queens.length && Math.random() < 0.28) {
-        this.launchQueen(queens[Math.floor(Math.random() * queens.length)], parked, stage);
+        this.launchQueen(queens[Math.floor(Math.random() * queens.length)], parked, threat);
         return true;
       }
 
@@ -140,17 +140,17 @@
       if (!candidates.length) candidates = parked;
       candidates.sort((a, b) => side * (b.col - a.col) + (Math.random() - 0.5) * 6);
       const first = candidates[0];
-      this.launch(first, side, stage);
+      this.launch(first, side, threat);
       const wingman = candidates[1];
-      if (stage >= 3 && wingman && wingman.type === first.type && Math.random() < 0.35) {
-        this.launch(wingman, side, stage);
+      if (threat >= 3 && wingman && wingman.type === first.type && Math.random() < 0.35) {
+        this.launch(wingman, side, threat);
         wingman.time = -0.25; // follows a moment later
       }
       return true;
     }
 
-    launchQueen(queen, parked, stage) {
-      this.launch(queen, 0, stage);
+    launchQueen(queen, parked, threat) {
+      this.launch(queen, 0, threat);
       const reach = this.layout.columnSpacing;
       const escorts = parked.filter((e) => e.type === 'wasp' && Math.abs(this.slotX(e) - this.slotX(queen)) <= reach).slice(0, 2);
       escorts.forEach((escort, i) => {
@@ -173,7 +173,7 @@
     /**
      * @param {number} dt
      * @param {object} ctx
-     * @param {number} ctx.stage
+     * @param {number} ctx.threat  stage number, or the adaptive threat level (may be fractional)
      * @param {boolean} ctx.attacking  enemies may shoot and re-dive (mode is 'play')
      * @param {boolean} ctx.anyPlayerAlive
      * @param {(enemy) => ({x: number, y: number}|null)} ctx.target nearest live ship
@@ -291,7 +291,7 @@
       e.shotsLeft--;
       e.fireTimer = 0.35 + Math.random() * 0.5;
       if (!target) return;
-      const speed = FIRE.baseSpeed + ctx.stage * FIRE.speedPerStage;
+      const speed = FIRE.baseSpeed + ctx.threat * FIRE.speedPerStage;
       const dy = Math.max(40, target.y - e.y);
       const vx = Math.max(-FIRE.maxSideSpeed, Math.min(FIRE.maxSideSpeed, ((target.x - e.x) / dy) * speed));
       ctx.fire({ x: e.x, y: e.y + 5, vx, vy: speed });
@@ -304,7 +304,7 @@
       e.leader = null;
       if (this.enemies.length <= 5 && ctx.attacking && ctx.anyPlayerAlive) {
         // the last few enemies keep attacking
-        this.launch(e, 0, ctx.stage);
+        this.launch(e, 0, ctx.threat);
         e.phase = 1;
         e.vx = 0;
         e.vy = e.speed;

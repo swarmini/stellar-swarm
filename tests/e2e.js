@@ -91,7 +91,7 @@ async function screenshot(tab, name) {
     await screenshot(tab, 'desktop-paused');
   });
 
-  await check('phone: tall portrait field, no 2-player menu, two-finger taps all fire', async () => {
+  await check('phone: tall field, single player, auto-fire without touching, drag steers', async () => {
     const tab = await open(browser, Object.assign({}, devices['iPhone 12']));
     pages.push(tab);
     await screenshot(tab, 'phone-title');
@@ -107,34 +107,110 @@ async function screenshot(tab, name) {
     assert.strictEqual(s.players, 1, 'phones are single player');
     assert.strictEqual(s.mode, 'play');
 
-    // finger 1 steers, finger 2 taps six times a second for four seconds
-    // (synthetic pointer events: CDP touch emulation cannot lift one finger alone)
-    const startShots = s.shots;
-    const startX = s.x;
-    const pointer = (type, id, x, y) =>
-      tab.evaluate(
-        ([t, i, px, py]) =>
-          document.getElementById('game').dispatchEvent(
-            new PointerEvent(t, { pointerId: i, pointerType: 'touch', clientX: px, clientY: py, bubbles: true, cancelable: true, isPrimary: i === 1 })
-          ),
-        [type, id, x, y]
-      );
-    await pointer('pointerdown', 1, cx, cy);
-    const taps = 24;
-    for (let i = 0; i < taps; i++) {
-      await pointer('pointermove', 1, cx + Math.min(60, (i + 1) * 3), cy);
-      await pointer('pointerdown', 2, cx, box.y + 60);
-      await tab.waitForTimeout(40);
-      await pointer('pointerup', 2, cx, box.y + 60);
-      await tab.waitForTimeout(127);
-    }
-    await pointer('pointerup', 1, cx + 60, cy);
-    await tab.waitForTimeout(300);
+    // no touches at all: the ship keeps firing on its own, slowly at first
+    const before = s.shots;
+    await tab.waitForTimeout(3000);
     s = await state(tab);
-    // +1: the steering finger's own touch also fires
-    assert.ok(s.shots - startShots >= taps, 'taps ' + taps + ', shots ' + (s.shots - startShots));
-    assert.ok(s.x > startX + 20, 'drag moved the ship (' + startX + ' -> ' + s.x + ')');
+    const fired = s.shots - before;
+    assert.ok(fired >= 3 && fired <= 7, 'auto-fire shots in 3 s: ' + fired);
+
+    // one finger drags the ship
+    const startX = s.x;
+    const pointer = (type, x) =>
+      tab.evaluate(
+        ([t, px, py]) =>
+          document.getElementById('game').dispatchEvent(
+            new PointerEvent(t, { pointerId: 1, pointerType: 'touch', clientX: px, clientY: py, bubbles: true, cancelable: true, isPrimary: true })
+          ),
+        [type, x, cy]
+      );
+    await pointer('pointerdown', cx);
+    for (let i = 1; i <= 10; i++) {
+      await pointer('pointermove', cx + i * 6);
+      await tab.waitForTimeout(30);
+    }
+    await pointer('pointerup', cx + 60);
+    await tab.waitForTimeout(100);
+    assert.ok((await state(tab)).x > startX + 20, 'drag moved the ship');
     await screenshot(tab, 'phone-play');
+  });
+
+  await check('phone: power-ups speed up fire, add twin shots and a shield', async () => {
+    const tab = await open(browser, Object.assign({}, devices['iPhone 12']));
+    pages.push(tab);
+    const box = await tab.locator('#game').boundingBox();
+    await tab.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await tab.waitForTimeout(2600);
+    const rate = async () => {
+      const a = (await state(tab)).shots;
+      await tab.waitForTimeout(2000);
+      return (await state(tab)).shots - a;
+    };
+    const slow = await rate();
+    // drop capsules right onto the ship
+    await tab.evaluate(() => {
+      const { game } = StellarSwarm.app;
+      const p = game.players[0];
+      ['rapid', 'rapid', 'rapid', 'twin', 'shield'].forEach((type, i) =>
+        game.powerUps.capsules.push({ type, x: p.x, y: p.y - 2 - i, age: 0 })
+      );
+    });
+    await tab.waitForTimeout(300);
+    const p = await tab.evaluate(() => {
+      const pl = StellarSwarm.app.game.players[0];
+      return { rapid: pl.rapid, twin: pl.twin, shield: pl.shield };
+    });
+    assert.deepStrictEqual(p, { rapid: 3, twin: 1, shield: true });
+    const fast = await rate();
+    assert.ok(fast >= slow * 1.6, 'volleys per 2 s: ' + slow + ' -> ' + fast);
+    const twinShots = await tab.evaluate(() => StellarSwarm.app.game.players[0].shots.length);
+    assert.ok(twinShots >= 4, 'twin shots on screen: ' + twinShots);
+    await screenshot(tab, 'phone-powered');
+
+    // a hit removes the shield instead of the ship
+    const r = await tab.evaluate(() => {
+      const { game } = StellarSwarm.app;
+      const pl = game.players[0];
+      pl.invulnerable = 0;
+      game.killPlayer(pl);
+      return { alive: pl.alive, shield: pl.shield, lives: pl.lives };
+    });
+    assert.deepStrictEqual(r, { alive: true, shield: false, lives: 3 });
+  });
+
+  await check('phone: difficulty adapts (eases after a lost ship, rises after clean stages)', async () => {
+    const tab = await open(browser, Object.assign({}, devices['iPhone 12']));
+    pages.push(tab);
+    const r = await tab.evaluate(() => {
+      const { game } = StellarSwarm.app;
+      game.startGame(1);
+      const start = game.threat;
+      const p = game.players[0];
+      p.rapid = 2;
+      p.twin = 2;
+      game.killPlayer(p);
+      const afterDeath = game.threat;
+      const levels = [p.rapid, p.twin];
+      game.difficulty.startStage();
+      game.difficulty.tick(20);
+      game.difficulty.onStageCleared();
+      return { start, afterDeath, afterClean: game.threat, levels };
+    });
+    assert.ok(r.afterDeath < r.start, 'threat ' + r.start + ' -> ' + r.afterDeath + ' after a death');
+    assert.ok(r.afterClean > r.afterDeath, 'threat rises after a quick clean stage');
+    assert.deepStrictEqual(r.levels, [1, 1], 'losing a ship costs one level of each upgrade');
+  });
+
+  await check('desktop: no auto-fire, power-ups or adaptive difficulty', async () => {
+    const tab = await open(browser, { viewport: { width: 1920, height: 1080 } });
+    pages.push(tab);
+    const t = await tab.evaluate(() => StellarSwarm.app.tuning);
+    assert.strictEqual(t.autoFire, false);
+    assert.strictEqual(t.powerUps, false);
+    assert.strictEqual(t.adaptiveDifficulty, false);
+    await tab.keyboard.press('Enter');
+    await tab.waitForTimeout(3000);
+    assert.strictEqual((await state(tab)).shots, 0, 'nothing fires without a key press');
   });
 
   await check('phone: tilt steering, settings dialog persists choices', async () => {

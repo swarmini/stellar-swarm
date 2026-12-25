@@ -148,6 +148,7 @@
 
   let wasPlaying = false;
   function updatePageState() {
+    body.classList.toggle('in-game', game.isInGame());
     const playing = game.isInGame() && !game.paused;
     if (playing === wasPlaying) return;
     wasPlaying = playing;

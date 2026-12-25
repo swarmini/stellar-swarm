@@ -85,8 +85,12 @@
     return {
       shipSpeed: platform.phone ? 140 : 200,
       shotSpeed: 300,
+      // phones fire automatically (one-hand play); computers and TV fire one shot per press
+      autoFire: platform.phone,
+      powerUps: platform.phone,
+      adaptiveDifficulty: platform.phone,
       // shots stay on screen longer on the taller phone playfield, so allow more of them
-      maxShots: platform.phone ? Math.max(6, Math.round((6 * layout.height) / 288)) : 6,
+      maxShots: platform.phone ? 24 : 6,
       fireBufferTime: 0.4, // a press made while at maxShots fires as soon as a slot frees up
       fireBufferMax: 3,
       startLives: 3,
