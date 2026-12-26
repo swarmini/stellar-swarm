@@ -332,34 +332,49 @@ async function screenshot(tab, name) {
     assert.deepStrictEqual(tvCalls.map((c) => c[0]), [1], 'player 2 controller rumbles');
   });
 
-  await check('phone: tilt steering, settings dialog persists choices', async () => {
+  await check('phone: tilt off by default (no sensor use), turned on in settings, choices persist', async () => {
     const tab = await open(browser, Object.assign({}, devices['iPhone 12']));
     pages.push(tab);
     const tilt = (gamma) =>
       tab.evaluate((g) => window.dispatchEvent(Object.assign(new Event('deviceorientation'), { gamma: g, beta: 0 })), gamma);
-    await tilt(0);
+    // default: tilt is off and the sensor is not even listened to
+    let info = await tab.evaluate(() => ({ on: StellarSwarm.app.settings.get('tilt'), listening: StellarSwarm.app.tilt.listening }));
+    assert.deepStrictEqual(info, { on: false, listening: false });
     const box = await tab.locator('#game').boundingBox();
     await tab.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    await tab.waitForTimeout(2500);
-    const x0 = (await state(tab)).x;
+    await tab.waitForTimeout(2800);
+    assert.strictEqual(await tab.evaluate(() => StellarSwarm.app.tilt.listening), false, 'tapping to play does not start the sensor');
+    let x0 = (await state(tab)).x;
+    for (let i = 0; i < 6; i++) {
+      await tilt(-25);
+      await tab.waitForTimeout(50);
+    }
+    assert.ok(Math.abs((await state(tab)).x - x0) < 2, 'tilt ignored while off');
+
+    // turn it on in settings
+    await tab.click('#settings-button');
+    await tab.waitForTimeout(300);
+    assert.strictEqual(await tab.isVisible('#settings'), true, 'dialog open');
+    assert.strictEqual((await state(tab)).paused, true, 'opening settings pauses');
+    await tab.click('label:has(#setting-tilt)');
+    await tilt(0);
+    await tab.waitForTimeout(400); // the status line refreshes every 250 ms
+    assert.match(await tab.textContent('#tilt-status'), /Tilt active/);
+    await screenshot(tab, 'phone-settings');
+    await tab.click('label:has(#setting-audio)');
+    await tab.click('#settings-close');
+    await tab.waitForTimeout(100);
+    await tab.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); // resume
+    await tab.waitForTimeout(200);
+    x0 = (await state(tab)).x;
     for (let i = 0; i < 10; i++) {
       await tilt(-25);
       await tab.waitForTimeout(50);
     }
     const x1 = (await state(tab)).x;
     assert.ok(x1 < x0 - 20, 'tilting left moved the ship left (' + x0 + ' -> ' + x1 + ')');
-
-    await tab.click('#settings-button');
-    await tab.waitForTimeout(300);
-    assert.strictEqual(await tab.isVisible('#settings'), true, 'dialog open');
-    assert.strictEqual((await state(tab)).paused, true, 'opening settings pauses');
-    assert.match(await tab.textContent('#tilt-status'), /Tilt active/);
-    await screenshot(tab, 'phone-settings');
-    await tab.click('label:has(#setting-tilt)');
-    await tab.click('label:has(#setting-audio)');
-    await tab.click('#settings-close');
     const saved = await tab.evaluate(() => JSON.parse(localStorage.getItem('stellar-swarm.settings')));
-    assert.strictEqual(saved.tilt, false);
+    assert.strictEqual(saved.tilt, true);
     assert.strictEqual(saved.audio, false);
   });
 
@@ -472,8 +487,82 @@ async function screenshot(tab, name) {
     await tab.waitForTimeout(300);
     const r = await tab.evaluate(() => ({ hi: StellarSwarm.app.game.highScore, settings: StellarSwarm.app.settings.values }));
     assert.strictEqual(r.hi, 12340);
-    assert.deepStrictEqual(r.settings, { tilt: false, tiltSensitivity: 1.5, audio: false, vibration: true });
+    assert.deepStrictEqual(r.settings, { tilt: false, tiltSensitivity: 1.5, audio: false, vibration: true, version: 2 });
     await context.close();
+
+    // settings saved before tilt became opt-in: tilt is switched off once
+    const older = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    await older.addInitScript(() => {
+      if (!sessionStorage.getItem('seeded')) {
+        sessionStorage.setItem('seeded', '1');
+        localStorage.setItem('stellar-swarm.settings', JSON.stringify({ tilt: true, tiltSensitivity: 1, audio: true }));
+      }
+    });
+    const tab2 = await older.newPage();
+    await tab2.goto(url);
+    await tab2.waitForTimeout(300);
+    const v = await tab2.evaluate(() => StellarSwarm.app.settings.values);
+    assert.strictEqual(v.tilt, false);
+    assert.strictEqual(v.version, 2);
+    await older.close();
+  });
+
+  await check('every third stage is a boss: it takes hits, attacks, summons, and clears the stage', async () => {
+    const tab = await open(browser, { viewport: { width: 1920, height: 1080 } });
+    pages.push(tab);
+    const r = await tab.evaluate(() => {
+      const { game } = StellarSwarm.app;
+      const B = StellarSwarm.Boss;
+      const plan = [1, 2, 3, 4, 5, 6, 9].map((stage) => (B.isBossStage(stage) ? B.numberForStage(stage) : 0));
+      game.startGame(1);
+      game.stage = 3;
+      game.startStage();
+      return { plan, boss: !!game.boss, formation: game.swarm.count, name: game.boss.name, hp: game.boss.maxHp };
+    });
+    assert.deepStrictEqual(r.plan, [0, 0, 1, 0, 0, 2, 3]);
+    assert.ok(r.boss && r.formation === 0, 'boss stage has no formation');
+    assert.strictEqual(r.name, 'HIVE MOTHER');
+    await tab.waitForTimeout(6500); // intro and entrance
+    await screenshot(tab, 'boss-fight');
+    const fight = await tab.evaluate(() => {
+      const { game } = StellarSwarm.app;
+      const p = game.players[0];
+      p.invulnerable = 999;
+      const boss = game.boss;
+      const before = boss.hp;
+      p.shots.push({ x: boss.x, y: boss.y + 2, vx: 0, laser: false });
+      game.resolveCollisions();
+      return { state: boss.state, damage: before - boss.hp, enemyShots: game.enemyShots.length };
+    });
+    assert.strictEqual(fight.state, 'fight');
+    assert.strictEqual(fight.damage, 1);
+    assert.ok(fight.enemyShots > 0, 'boss attacks');
+
+    // later bosses are stronger, summon minions and have more patterns
+    const scaling = await tab.evaluate(() => {
+      const B = StellarSwarm.Boss;
+      const layout = StellarSwarm.app.layout;
+      const a = new B(layout, 1, 1);
+      const c = new B(layout, 5, 1);
+      const minions = [];
+      c.state = 'fight';
+      for (let i = 0; i < 12; i++) c.attack({ minions: 0, target: () => null, fire: () => {}, summon: (t) => minions.push(t) });
+      return { hp: [a.maxHp, c.maxHp], speed: [a.bulletSpeed, c.bulletSpeed], name: c.name, summoned: minions.length > 0, patterns: c.patterns({ minions: 0 }).length };
+    });
+    assert.ok(scaling.hp[1] > scaling.hp[0] && scaling.speed[1] > scaling.speed[0]);
+    assert.strictEqual(scaling.name, 'HIVE MOTHER MK II');
+    assert.ok(scaling.summoned);
+    assert.strictEqual(scaling.patterns, 4);
+
+    // defeat: stage clears and moves on to stage 4
+    await tab.evaluate(() => {
+      const { game } = StellarSwarm.app;
+      game.damageBoss(game.players[0], game.boss.hp);
+    });
+    await tab.waitForTimeout(6000);
+    const after = await tab.evaluate(() => ({ stage: StellarSwarm.app.game.stage, boss: StellarSwarm.app.game.boss }));
+    assert.strictEqual(after.stage, 4);
+    assert.strictEqual(after.boss, null);
   });
 
   await check('Fire TV: native bridge starts, steers two ships, pauses with Start', async () => {

@@ -22,7 +22,7 @@ gif[0].save(OUT / "gameplay.gif", save_all=True, append_images=gif[1:], duration
 print(f"gif: docs/images/gameplay.gif ({(OUT / 'gameplay.gif').stat().st_size // 1024} KB, {len(gif)} frames)")
 
 # screenshots use the game's flat colours; the banner has a gradient, so keep it true colour
-shots = {"screenshot-desktop.png": GIF_SIZE, "screenshot-phone.png": None, "banner.png": None}
+shots = {"screenshot-desktop.png": GIF_SIZE, "screenshot-boss.png": GIF_SIZE, "screenshot-phone.png": None, "banner.png": None}
 for name, size in shots.items():
     path = OUT / name
     image = Image.open(path).convert("RGB")

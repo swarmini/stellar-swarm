@@ -32,6 +32,8 @@ triple. Clear the swarm to reach the next, faster stage.
 
 - 🎮 **Play anywhere.** Keyboard, game controllers, touch, tilt and the Fire TV remote.
 - 👾 **Two-player co-op** on computers and Fire TV, each with their own ship, score and lives.
+- 👹 **Boss fights** every third stage: four original bosses that come back stronger (MK II, MK III…),
+  with more health, faster bullets and new attacks each time.
 - 💥 **Seven power-ups** drop from shot-down aliens on every platform: rapid fire, twin shots,
   shield, piercing laser, bomb, slow motion and extra ships.
 - 📳 **Vibration** on every hit: Android phones, controllers in Chrome / Edge, and Fire TV controllers
@@ -54,6 +56,12 @@ triple. Clear the swarm to reach the next, faster stage.
     <td><img src="docs/images/screenshot-desktop.png" alt="Desktop screenshot" width="560"></td>
     <td><img src="docs/images/screenshot-phone.png" alt="Phone screenshot" width="220"></td>
   </tr>
+  <tr>
+    <th colspan="2">Boss stage</th>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/images/screenshot-boss.png" alt="Boss fight" width="560"></td>
+  </tr>
 </table>
 
 ## 🚀 Get the game
@@ -71,7 +79,7 @@ triple. Clear the swarm to reach the next, faster stage.
 |---|---|---|---|
 | **Keyboard** | ← → or A D | Space, Z or ↑ | Enter / P or Esc |
 | **Controller** | D-pad or left stick | Face buttons or shoulders | Start (Options, Menu) |
-| **Phone** | Drag anywhere or tilt | Automatic | ⏸ button, right edge |
+| **Phone** | Drag anywhere (tilt: optional, in ⚙) | Automatic | ⏸ button, right edge |
 | **Fire TV remote** | ← → | Select | Menu / Back pauses |
 
 - **Two players** share the keyboard (P1: A D + W/Space, P2: ← → + ↑) or use two controllers (the first is P1).
@@ -120,6 +128,7 @@ web/                  the game (open web/index.html directly, no build step)
   js/haptics.js       vibration on hits (phone, gamepad rumble, Fire TV bridge)
   js/updater.js       reloads an open hosted page into a newer deployment
   js/difficulty.js    adaptive threat level (phone)
+  js/boss.js          boss stages: health, movement, attack patterns
   js/game.js          game rules and state machine (no DOM access)
   js/render.js        draws the game state on the canvas
   js/main.js          wiring, canvas sizing, fullscreen, frame loop

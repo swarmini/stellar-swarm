@@ -55,6 +55,53 @@
     ],
   };
 
+  /**
+   * The boss is symmetric: each row is its left half up to and including the
+   * centre column, mirrored at rasterize time. Two frames (claws open/closed).
+   */
+  const BOSS_HALF = [
+    [
+      '....p...........',
+      '.....p......mmmm',
+      '......p..mmmmmmm',
+      '.......mmmmkkmmm',
+      '......mmmmkyykmm',
+      '.....mmmmmkyykmm',
+      '..pp.mmmmmmkkmmc',
+      '.pppppmmmmmmmmcc',
+      'pppkpppmmmmmmccc',
+      'ppkkppppmmmmcccw',
+      'pp.kpppppmmmccww',
+      'p..k.ppppppmmccc',
+      'p...k.ppppppmmmc',
+      '....k..pp.pppmmm',
+      '...k...p...pp.mm',
+      '..k...p....p...m',
+      '......p...p.....',
+    ],
+    [
+      '....p...........',
+      '....p.......mmmm',
+      '.....p...mmmmmmm',
+      '......pmmmmkkmmm',
+      '......mmmmkyykmm',
+      '.....mmmmmkyykmm',
+      '.....mmmmmmkkmmc',
+      '..ppppmmmmmmmmcc',
+      '.ppkpppmmmmmmccc',
+      'pppkppppmmmmcccw',
+      'pp.kpppppmmmccww',
+      'pp.k.ppppppmmccc',
+      'p..k..ppppppmmmc',
+      'p...k..pp.pppmmm',
+      '....k..p...pp.mm',
+      '...k....p..p...m',
+      '...k.....pp.....',
+    ],
+  ];
+  const mirror = (rows) => rows.map((half) => half + half.slice(0, -1).split('').reverse().join(''));
+  ART.boss = BOSS_HALF.map(mirror);
+
   /** Colour swaps applied to the art above. */
   const SWAPS = {
     firstShip: { r: 'm', b: 'p' },
@@ -62,6 +109,9 @@
     queen: { s: 'p', r: 'c' },
     blueFirefly: { t: 'b', b: 'g', c: 'g' },
   };
+
+  /** Maps every colour to white. */
+  const WHITE = Object.keys(PALETTE).reduce((swap, key) => Object.assign(swap, { [key]: 'e' }), {});
 
   function rasterize(rows, swap) {
     const width = rows.reduce((max, row) => Math.max(max, row.length), 0);
@@ -91,6 +141,11 @@
         firefly: ART.firefly.map((frame) => rasterize(frame)),
         blueFirefly: ART.firefly.map((frame) => rasterize(frame, SWAPS.blueFirefly)),
       },
+      // one colour scheme per boss design, plus a white silhouette for hit flashes
+      bosses: (SS.Boss ? SS.Boss.DESIGNS : [{ swap: null }]).map((design) =>
+        ART.boss.map((frame) => rasterize(frame, design.swap))
+      ),
+      bossFlash: ART.boss.map((frame) => rasterize(frame, WHITE)),
     };
   }
 

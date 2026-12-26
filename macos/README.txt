@@ -32,15 +32,18 @@ browsers only detect a controller after its first button press.
 Chrome is the most reliable browser for controllers.
 
 PHONES
+BOSSES: every third stage is a boss fight; each boss is stronger than the
+last (more health, faster bullets, new attacks).
+
 POWER-UPS: shot-down aliens sometimes drop a capsule; fly into it.
 R rapid fire, T twin shots, S shield, L piercing laser, B bomb,
 Z slow motion, + extra ship. Controllers vibrate on each hit
 (Chrome / Edge); V turns vibration on or off.
 
-Phones get a one-hand portrait mode with big sprites: drag a finger or tilt
-the phone to move, the ship fires by itself, and the difficulty adapts to
-how you play. Right edge: pause and settings (tilt, sensitivity, sound,
-vibration).
+Phones get a one-hand portrait mode with big sprites: drag a finger to
+move (tilt steering can be turned on in settings), the ship fires by
+itself, and the difficulty adapts to how you play. Right edge: pause and
+settings (tilt, sensitivity, sound, vibration).
 
 LICENSE
 Copyright (C) 2026 Mario Ruggieri.

@@ -111,6 +111,8 @@
         s.tone(f, f * 0.99, 0.16, 'square', 0.04, i * 0.13);
         s.tone(f / 2, f / 2, 0.16, 'triangle', 0.05, i * 0.13);
       }),
+    bossWarning: (s) => [0, 0.45, 0.9].forEach((t) => s.tone(440, 330, 0.3, 'square', 0.06, t)),
+    bossHit: (s) => s.tone(300, 180, 0.06, 'square', 0.035),
     stageClear: (s) => [659, 784, 988, 1319].forEach((f, i) => s.tone(f, f, 0.14, 'triangle', 0.07, i * 0.09)),
   };
 

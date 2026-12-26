@@ -12,7 +12,7 @@
   const { clamp } = SS.util;
 
   /** Shown in the settings dialog; keep in step with package.json (tools/build-all.sh checks). */
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
 
   /** Token the Fire TV / Android wrapper appends to its WebView user agent. */
   const NATIVE_UA_TOKEN = 'StellarSwarmTV';
@@ -71,6 +71,8 @@
         rowHeight: 15,
         queenColumns: [2, 3, 4, 5],
         shipBottom: 50, // leaves room under the ship for the thumb
+        bossY: 56,
+        bossScale: 1.4,
       };
     }
     return {
@@ -84,6 +86,8 @@
       rowHeight: 16,
       queenColumns: [3, 5, 6, 7, 8, 10],
       shipBottom: 30,
+      bossY: 66,
+      bossScale: 2.2,
     };
   }
 
@@ -98,6 +102,7 @@
       // the phone formation is smaller, so each enemy drops capsules a bit more often
       dropRate: platform.phone ? 1.5 : 1,
       adaptiveDifficulty: platform.phone,
+      bossHp: platform.phone ? 0.8 : 1, // boss health multiplier (x1.5 more in co-op)
       // shots stay on screen longer on the taller phone playfield, so allow more of them
       maxShots: platform.phone ? 24 : 6,
       fireBufferTime: 0.4, // a press made while at maxShots fires as soon as a slot frees up

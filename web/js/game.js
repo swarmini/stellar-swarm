@@ -87,6 +87,7 @@
       this.powerUps = new SS.PowerUps(layout, tuning.dropRate);
       this.slowTime = 0; // SLOW power-up
       this.flash = 0; // BOMB screen flash
+      this.boss = null; // set on boss stages
       this.difficulty = new SS.Difficulty(tuning.adaptiveDifficulty);
       this.mode = MODE.TITLE;
       this.paused = false;
@@ -148,7 +149,10 @@
       if (this.slowTime > 0) this.slowTime -= dt;
       const enemyDt = this.slowTime > 0 ? dt * SS.PowerUps.SLOW_FACTOR : dt;
       this.swarm.update(enemyDt, this.swarmContext());
-      if (!this.swarmSettled) this.swarmSettled = this.swarm.enemies.every((e) => e.state !== 'return');
+      if (this.boss) this.updateBoss(enemyDt);
+      if (!this.swarmSettled) {
+        this.swarmSettled = this.swarm.enemies.every((e) => e.state !== 'return') && (!this.boss || this.boss.state !== 'enter');
+      }
       if (this.tuning.powerUps) this.powerUps.update(dt, this.players, (p, type) => this.collectPowerUp(p, type));
       if (this.mode === MODE.PLAY) this.difficulty.tick(dt);
       this.updateEnemyShots(enemyDt);
@@ -199,7 +203,12 @@
     }
 
     startStage() {
-      this.swarm.reset();
+      // every third stage: a boss instead of a formation
+      const bossStage = SS.Boss.isBossStage(this.stage);
+      this.swarm.reset(bossStage);
+      this.boss = bossStage
+        ? new SS.Boss(this.layout, SS.Boss.numberForStage(this.stage), this.tuning.bossHp * (this.twoPlayer ? 1.5 : 1))
+        : null;
       this.powerUps.reset();
       this.slowTime = 0;
       this.swarmSettled = false; // no firing until the new formation has flown in
@@ -209,6 +218,7 @@
       this.setMode(MODE.READY);
       this.launchTimer = 3;
       this.banner = 'STAGE ' + this.stage;
+      if (this.boss) this.sound.play('bossWarning');
     }
 
     setMode(mode, elapsed) {
@@ -234,7 +244,8 @@
           if (this.swarm.tryLaunch(this.threat, this.twoPlayer)) this.sound.play('dive');
           this.launchTimer = this.nextLaunchDelay();
         }
-        if (this.swarm.count === 0) {
+        const cleared = this.boss ? this.boss.state === 'done' : this.swarm.count === 0;
+        if (cleared) {
           this.difficulty.onStageCleared();
           this.setMode(MODE.CLEAR);
           this.banner = 'STAGE CLEAR!';
@@ -254,6 +265,49 @@
       if (remaining <= 8) base = Math.min(base, 0.9);
       if (remaining <= 3) base = 0.4;
       return base * (0.6 + Math.random() * 0.7);
+    }
+
+    /* ---------- boss ---------- */
+
+    updateBoss(dt) {
+      const boss = this.boss;
+      boss.update(dt, {
+        attacking: this.mode === MODE.PLAY && this.players.some((p) => p.alive),
+        minions: this.swarm.count,
+        target: (x) => this.nearestLivePlayer(x),
+        fire: (shot) => this.enemyShots.push(shot),
+        summon: (type, x, y) => this.swarm.summon(type, x, y, this.threat),
+      });
+      // explosions while it breaks apart
+      if (boss.state === 'dying' && Math.random() < dt * 14) {
+        const x = boss.x + (Math.random() - 0.5) * boss.halfWidth * 2;
+        const y = boss.y + (Math.random() - 0.5) * boss.halfHeight * 2;
+        this.explode(x, y, ['#ffd23f', '#ff7a3b', '#ffffff', '#ff5bd6'], 14, 60);
+        if (Math.random() < 0.3) this.sound.play('enemyHit');
+      }
+    }
+
+    damageBoss(player, damage) {
+      const boss = this.boss;
+      if (!boss || !boss.fighting) return;
+      this.addScore(player, SS.Boss.RULES.pointsPerHit * damage);
+      if (this.haptics) this.haptics.pulse(player.index, 'hit');
+      if (!boss.hit(damage)) {
+        this.sound.play('bossHit');
+        return;
+      }
+      // defeated: minions explode, bonus points, two power-ups
+      this.sound.play('bomb');
+      if (this.haptics) this.haptics.pulse(player.index, 'big');
+      this.swarm.enemies.slice().forEach((e) => this.destroyEnemy(e, player, true));
+      this.enemyShots = [];
+      const bonus = SS.Boss.RULES.defeatPoints * boss.number;
+      this.addScore(player, bonus);
+      this.popups.push({ x: boss.x, y: boss.y + 20, age: -0.6, text: String(bonus), color: '#ffd23f' });
+      this.popups.push({ x: boss.x, y: boss.y + 34, age: -0.6, text: 'BOSS DOWN!', color: '#7dff8a' });
+      [-14, 14].forEach((dx) =>
+        this.powerUps.capsules.push({ type: SS.PowerUps.pickType(player), x: boss.x + dx, y: boss.y, age: 0 })
+      );
     }
 
     /** Enemy aggression level: the stage, scaled by skill when difficulty adapts. */
@@ -352,6 +406,7 @@
       const others = enemies.filter((e) => e.state !== 'dive').sort(() => Math.random() - 0.5);
       while (targets.length < 4 && others.length) targets.push(others.pop());
       targets.forEach((e) => this.destroyEnemy(e, p, true));
+      if (this.boss) this.damageBoss(p, Math.ceil(this.boss.maxHp * 0.1));
       if (this.haptics) this.haptics.pulse(p.index, 'big');
     }
 
@@ -365,7 +420,8 @@
         // solo: wait for the divers to go home, then show READY!
         this.enemyShots = [];
         this.respawn(p, this.tuning.soloInvulnerability);
-        if (this.swarm.count && this.mode !== MODE.CLEAR) {
+        const fightGoesOn = this.swarm.count || (this.boss && this.boss.fighting);
+        if (fightGoesOn && this.mode !== MODE.CLEAR) {
           this.setMode(MODE.READY, TIMING.ready - TIMING.respawnReady);
           this.banner = 'READY!';
         }
@@ -457,6 +513,9 @@
           if (hit) {
             this.destroyEnemy(hit, p);
             if (!shot.laser) p.shots.splice(s, 1); // LASER shots keep going
+          } else if (this.boss && this.boss.fighting && this.boss.contains(shot.x, shot.y)) {
+            this.damageBoss(p, shot.laser ? 2 : 1);
+            p.shots.splice(s, 1);
           }
         }
       });

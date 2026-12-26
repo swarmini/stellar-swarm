@@ -4,6 +4,7 @@
  *   docs/images/banner.png            title banner
  *   docs/images/gameplay.gif          short desktop gameplay clip (needs tools/frames-to-gif.py)
  *   docs/images/screenshot-desktop.png
+ *   docs/images/screenshot-boss.png
  *   docs/images/screenshot-phone.png
  *   docs/images/capsule-{rapid,twin,shield,laser,bomb,slow,life}.png
  *
@@ -57,6 +58,8 @@ function installAutopilot() {
     if (diver) {
       // dodge divers that are close, otherwise line up under them
       targetX = diver.y > ship.y - 50 ? diver.x + (diver.x < ship.x ? 40 : -40) : diver.x;
+    } else if (game.boss && game.boss.fighting) {
+      targetX = game.boss.x;
     } else if (enemies.length) {
       targetX = enemies[Math.floor(frame / 90) % enemies.length].x;
     }
@@ -175,6 +178,20 @@ async function renderBanner(page) {
   }
   await playUntilShipVisible(desktop);
   await canvasPng(desktop, path.join(outDir, 'screenshot-desktop.png'));
+
+  // boss stage (stage 3), mid-fight
+  await desktop.evaluate(() => {
+    const { game } = StellarSwarm.app;
+    game.stage = 3;
+    game.startStage();
+    const ship = game.players[0];
+    ship.alive = true; // it may have been shot down just before the switch
+    ship.invulnerable = 999;
+  });
+  await play(desktop, 60 * 9);
+  await desktop.evaluate(() => (StellarSwarm.app.game.players[0].invulnerable = 0)); // stop the blink
+  await play(desktop, 1);
+  await canvasPng(desktop, path.join(outDir, 'screenshot-boss.png'));
 
   // power-up capsule icons for the README controls section
   for (const type of ['rapid', 'twin', 'shield', 'laser', 'bomb', 'slow', 'life']) {

@@ -67,6 +67,7 @@
         return;
       }
       this.drawEnemies(game);
+      if (game.boss) this.drawBoss(game);
       this.drawEnemyShots(game);
       this.drawPlayers(game);
       this.drawCapsules(game);
@@ -110,6 +111,31 @@
           this.ctx.fillRect(star.x | 0, star.y | 0, 1, 1);
         }
       });
+    }
+
+    drawBoss(game) {
+      const boss = game.boss;
+      if (boss.state === 'done') return;
+      if (boss.state === 'dying' && this.blink(16)) return;
+      const frame = Math.floor(game.time * 3) % 2;
+      const image = boss.hitFlash > 0 ? this.sprites.bossFlash[frame] : this.sprites.bosses[boss.design][frame];
+      const w = image.width * boss.scale;
+      const h = image.height * boss.scale;
+      this.ctx.drawImage(image, Math.round(boss.x - w / 2), Math.round(boss.y - h / 2), w, h);
+    }
+
+    /** Boss name and health bar under the score line. */
+    drawBossBar(game) {
+      const boss = game.boss;
+      if (!boss || boss.state === 'done' || boss.state === 'enter') return;
+      const L = this.layout;
+      const width = Math.round(L.width * 0.6);
+      const x = Math.round((L.width - width) / 2);
+      const y = 26;
+      this.ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      this.ctx.fillRect(x, y, width, 3);
+      this.ctx.fillStyle = boss.enraged ? (this.blink(6) ? COLORS.label : COLORS.ember) : COLORS.green;
+      this.ctx.fillRect(x, y, Math.round((width * boss.hp) / boss.maxHp), 3);
     }
 
     drawEnemies(game) {
@@ -221,6 +247,7 @@
       this.text(padScore(game.highScore), L.width / 2, 14, COLORS.text, 'center');
 
       this.drawPowerUpStatus(game);
+      this.drawBossBar(game);
       const reserveShown = (p) => Math.min(p.reserve, 5);
       if (p1) for (let i = 0; i < reserveShown(p1); i++) this.ctx.drawImage(this.sprites.ships[0], 6 + i * 17, L.height - 14);
       if (p2) {
@@ -279,6 +306,11 @@
       }
       const cx = L.width / 2;
       const cy = L.height / 2;
+      if (game.boss && game.mode === MODE.READY && game.banner) {
+        // boss stage intro: WARNING + boss name above the stage banner
+        if (this.blink(3)) this.text('WARNING!', cx, cy - 16, COLORS.label, 'center');
+        this.text(game.boss.name, cx, cy, COLORS.gold, 'center');
+      }
       if (game.banner && (game.mode === MODE.READY || game.mode === MODE.CLEAR)) {
         this.text(game.banner, cx, cy + 20, game.mode === MODE.CLEAR ? COLORS.green : COLORS.cyan, 'center');
       }

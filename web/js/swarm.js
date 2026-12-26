@@ -40,6 +40,34 @@
 
   const FIRE = { minY: 60, bottomMargin: 80, baseSpeed: 110, speedPerStage: 6, maxSideSpeed: 50 };
 
+  function createEnemy(type, row, col, x, y) {
+    return {
+      type,
+      row,
+      col,
+      x,
+      y,
+      state: 'return',
+      angle: Math.PI / 2,
+      vx: 0,
+      vy: 0,
+      speed: 0,
+      phase: 0,
+      turned: 0,
+      dir: 1,
+      time: 0,
+      leader: null,
+      offsetX: 0,
+      offsetY: 0,
+      shotsLeft: 0,
+      fireTimer: 0,
+      escorts: 0,
+      escortsShot: 0,
+      dead: false,
+      summoned: false, // brought in by a boss: leaves at the bottom instead of returning
+    };
+  }
+
   class Swarm {
     constructor(layout) {
       this.layout = layout;
@@ -47,41 +75,33 @@
       this.clock = 0; // drives the formation sway
     }
 
-    /** Builds a fresh formation; enemies fly in from above the screen. */
-    reset() {
+    /**
+     * Builds a fresh formation; enemies fly in from above the screen.
+     * @param {boolean} [empty] boss stages start without a formation
+     */
+    reset(empty) {
       const L = this.layout;
       this.enemies = [];
-      const add = (type, row, col) =>
-        this.enemies.push({
-          type,
-          row,
-          col,
-          x: L.width / 2,
-          y: -20 - Math.random() * 60,
-          state: 'return',
-          angle: Math.PI / 2,
-          vx: 0,
-          vy: 0,
-          speed: 0,
-          phase: 0,
-          turned: 0,
-          dir: 1,
-          time: 0,
-          leader: null,
-          offsetX: 0,
-          offsetY: 0,
-          shotsLeft: 0,
-          fireTimer: 0,
-          escorts: 0,
-          escortsShot: 0,
-          dead: false,
-        });
+      if (empty) return;
+      const add = (type, row, col) => this.enemies.push(createEnemy(type, row, col, L.width / 2, -20 - Math.random() * 60));
       L.queenColumns.forEach((col) => add('queen', 0, col));
       for (let col = 1; col < L.columns - 2; col++) add('wasp', 1, col);
       for (let row = 2; row < 5; row++) {
         const width = row % 2 ? L.columns - 1 : L.columns;
         for (let col = 0; col < width; col++) add(row === 2 ? 'blueFirefly' : 'firefly', row, col);
       }
+    }
+
+    /** A boss calls in an enemy that dives straight at the ships. */
+    summon(type, x, y, threat) {
+      const e = createEnemy(type, 1, Math.floor(Math.random() * this.layout.columns), x, y);
+      e.summoned = true;
+      this.enemies.push(e);
+      this.launch(e, 0, threat);
+      e.phase = 1;
+      e.vx = (Math.random() - 0.5) * 60;
+      e.vy = e.speed;
+      return e;
     }
 
     get count() {
@@ -299,6 +319,10 @@
 
     /** Left the bottom of the screen: reappear above and either re-dive or go home. */
     wrapToTop(e, ctx) {
+      if (e.summoned) {
+        this.enemies.splice(this.enemies.indexOf(e), 1);
+        return;
+      }
       e.y = -12;
       e.x = this.slotX(e);
       e.leader = null;

@@ -8,11 +8,20 @@
   const { storage } = SS.util;
   const { STORAGE_KEYS } = SS.config;
 
-  const DEFAULTS = { tilt: true, tiltSensitivity: 1, audio: true, vibration: true };
+  // tilt is off until the player turns it on, so no motion-sensor permission is asked by default
+  const DEFAULTS = { tilt: false, tiltSensitivity: 1, audio: true, vibration: true };
+  /** Bump when a saved setting must be reset; v2 turned tilt off by default. */
+  const SETTINGS_VERSION = 2;
 
   class Settings {
     constructor() {
-      this.values = Object.assign({}, DEFAULTS, migrateLegacy(), storage.get(STORAGE_KEYS.settings, {}));
+      const saved = storage.get(STORAGE_KEYS.settings, {});
+      this.values = Object.assign({}, DEFAULTS, migrateLegacy(), saved);
+      if ((saved.version || 1) < 2) this.values.tilt = false; // earlier versions had tilt on by default
+      if (this.values.version !== SETTINGS_VERSION) {
+        this.values.version = SETTINGS_VERSION;
+        storage.set(STORAGE_KEYS.settings, this.values);
+      }
     }
 
     get(key) {
