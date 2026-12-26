@@ -47,8 +47,6 @@
     ok: 'Vibration is available. Felt nothing? Turn off silent mode / Do Not Disturb and check that vibration is on in the phone settings.',
     refused: 'The browser refused to vibrate. Check that vibration is on in the phone settings, or try Chrome.',
     frame: 'Vibration is blocked in this window (for example inside the Claude app). Open the game directly in Chrome or Safari.',
-    ios: 'iPhone: Safari does not let web pages vibrate. On iOS 18 or later the test button gives a short tick, but not during play.',
-    unsupported: 'This browser cannot vibrate. Try Chrome.',
   };
 
   class SettingsDialog {
@@ -77,6 +75,13 @@
       this.vibrationToggle = $('setting-vibration');
       this.vibrationTest = $('vibration-test');
       this.vibrationStatus = $('vibration-status');
+      // iPhone browsers (and a few others) cannot vibrate from a web page: hide the option
+      this.vibrationAvailable = ['ok', 'frame'].indexOf(haptics.support) >= 0;
+      if (!this.vibrationAvailable) {
+        this.vibrationToggle.closest('.setting').hidden = true;
+        this.vibrationTest.hidden = true;
+        this.vibrationStatus.hidden = true;
+      }
       this.status = $('tilt-status');
       this.permissionButton = $('tilt-permission');
       $('app-version').textContent = 'Version ' + SS.config.VERSION;
@@ -144,6 +149,7 @@
 
     /** Live tilt status line and the iOS permission button. */
     refreshVibration() {
+      if (!this.vibrationAvailable) return;
       const on = this.settings.get('vibration') !== false;
       this.vibrationTest.hidden = !on;
       if (!on) {

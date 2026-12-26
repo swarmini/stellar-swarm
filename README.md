@@ -35,7 +35,8 @@ triple. Clear the swarm to reach the next, faster stage.
 - 💥 **Seven power-ups** drop from shot-down aliens on every platform: rapid fire, twin shots,
   shield, piercing laser, bomb, slow motion and extra ships.
 - 📳 **Vibration** on every hit: Android phones, controllers in Chrome / Edge, and Fire TV controllers
-  (iPhone Safari does not let web pages vibrate; ⚙ → *Test vibration* checks your device).
+  (not on iPhone: iOS browsers do not let web pages vibrate, so the option is hidden there;
+  on Android, ⚙ → *Test vibration* checks your device).
 - 📱 **One-hand play on phones.** Big sprites; steer with your thumb (or by tilting) and the ship
   fires by itself. The difficulty adapts to how you play.
 - 🕹️ **Arcade feel on computers and TV.** One shot per press (no auto-fire), rising stages, extra lives, saved high score.

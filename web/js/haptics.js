@@ -4,9 +4,8 @@
  *
  * Three routes, used when available:
  *  - phone:      the Vibration API (Android browsers). Browsers block it inside
- *                cross-origin frames (such as an embedded preview). iPhone Safari has
- *                no Vibration API: the haptic tick of an iOS 18+ switch control is
- *                tried, but iOS only plays it in direct response to a tap;
+ *                cross-origin frames (such as an embedded preview). iPhone browsers
+ *                have no Vibration API, so the setting is hidden there;
  *  - gamepads:   the Gamepad API rumble (vibrationActuator), Chrome and Edge;
  *  - Fire TV:    the native wrapper's StellarSwarmTV.vibrate(player, ms) bridge,
  *                which rumbles the controller that player is using.
@@ -35,7 +34,6 @@
       this.settings = settings;
       this.platform = platform;
       this.lastPulse = [0, 0];
-      this.iosSwitch = null;
       this.refused = false; // the browser answered navigator.vibrate() with false
     }
 
@@ -44,6 +42,7 @@
      * 'ok' | 'frame' (blocked: page is embedded in another site) | 'ios' | 'unsupported'
      */
     get support() {
+      // 'ios' and 'unsupported': the phone itself cannot vibrate from a web page
       if (!navigator.vibrate) {
         const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         return ios ? 'ios' : 'unsupported';
@@ -51,7 +50,7 @@
       return inForeignFrame() ? 'frame' : 'ok';
     }
 
-    /** Called from the settings "Test vibration" button (a real tap, so iOS may tick too). */
+    /** Called from the settings "Test vibration" button. */
     test() {
       this.vibrateDevice(PULSE.test.ms);
       this.rumbleGamepad(0, PULSE.test);
@@ -90,22 +89,7 @@
           accepted = false;
         }
         this.refused = !accepted;
-        return;
       }
-      // iPhone: toggling a hidden <input type="checkbox" switch> plays a system haptic (iOS 18+)
-      if (!this.iosSwitch) {
-        const label = document.createElement('label');
-        label.setAttribute('aria-hidden', 'true');
-        label.style.cssText = 'position:fixed;left:-100px;top:0;width:1px;height:1px;overflow:hidden;opacity:0';
-        const input = document.createElement('input');
-        input.type = 'checkbox';
-        input.setAttribute('switch', '');
-        input.tabIndex = -1;
-        label.appendChild(input);
-        document.body.appendChild(label);
-        this.iosSwitch = label;
-      }
-      this.iosSwitch.click();
     }
 
     rumbleGamepad(player, p) {

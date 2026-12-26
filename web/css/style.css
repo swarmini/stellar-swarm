@@ -346,3 +346,8 @@ body.phone.in-game #touch-buttons {
     transition: none;
   }
 }
+
+/* the hidden attribute always wins over display rules */
+[hidden] {
+  display: none !important;
+}

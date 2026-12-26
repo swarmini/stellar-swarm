@@ -392,6 +392,22 @@ async function screenshot(tab, name) {
     }
   });
 
+  await check('iPhone: vibration option hidden (no Vibration API), Android: shown', async () => {
+    const results = [];
+    for (const [dev, noVibrate] of [['iPhone 12', true], ['Pixel 7', false]]) {
+      const context = await browser.newContext(devices[dev]);
+      if (noVibrate) await context.addInitScript(() => delete Navigator.prototype.vibrate);
+      const tab = await context.newPage();
+      await tab.goto(url);
+      await tab.waitForTimeout(400);
+      await tab.locator('#settings-button').tap();
+      results.push(await tab.locator('#setting-vibration').isVisible());
+      results.push(await tab.locator('#vibration-test').isVisible());
+      await context.close();
+    }
+    assert.deepStrictEqual(results, [false, false, true, true]);
+  });
+
   await check('hosted page reloads into a newer deployment, but not during a game', async () => {
     // serve a stamped copy of web/ the way the GitHub Pages workflow does
     const fs = require('fs');
