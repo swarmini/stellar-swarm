@@ -43,6 +43,14 @@
     blocked: 'Motion sensors are blocked in this window (for example inside the Claude app). Open the game directly in Safari or Chrome.',
   };
 
+  const VIBRATION_STATUS_TEXT = {
+    ok: 'Vibration is available. Felt nothing? Turn off silent mode / Do Not Disturb and check that vibration is on in the phone settings.',
+    refused: 'The browser refused to vibrate. Check that vibration is on in the phone settings, or try Chrome.',
+    frame: 'Vibration is blocked in this window (for example inside the Claude app). Open the game directly in Chrome or Safari.',
+    ios: 'iPhone: Safari does not let web pages vibrate. On iOS 18 or later the test button gives a short tick, but not during play.',
+    unsupported: 'This browser cannot vibrate. Try Chrome.',
+  };
+
   class SettingsDialog {
     /**
      * @param {object} options
@@ -52,8 +60,9 @@
      * @param {() => void} options.onOpen
      * @param {() => void} options.onClose
      */
-    constructor({ settings, tilt, sound, onOpen, onClose }) {
+    constructor({ settings, tilt, sound, haptics, onOpen, onClose }) {
       this.settings = settings;
+      this.haptics = haptics;
       this.tilt = tilt;
       this.sound = sound;
       this.onOpen = onOpen;
@@ -66,6 +75,8 @@
       this.sensitivity = $('setting-sensitivity');
       this.audioToggle = $('setting-audio');
       this.vibrationToggle = $('setting-vibration');
+      this.vibrationTest = $('vibration-test');
+      this.vibrationStatus = $('vibration-status');
       this.status = $('tilt-status');
       this.permissionButton = $('tilt-permission');
 
@@ -81,7 +92,15 @@
         settings.set('audio', this.audioToggle.checked);
         sound.muted = !this.audioToggle.checked;
       });
-      this.vibrationToggle.addEventListener('change', () => settings.set('vibration', this.vibrationToggle.checked));
+      this.vibrationToggle.addEventListener('change', () => {
+        settings.set('vibration', this.vibrationToggle.checked);
+        this.refresh();
+      });
+      this.vibrationTest.addEventListener('click', () => {
+        haptics.test();
+        this.vibrationTested = true;
+        this.refresh();
+      });
       this.permissionButton.addEventListener('click', () => tilt.retryPermission());
       $('settings-close').addEventListener('click', () => this.close());
       this.root.addEventListener('click', (event) => {
@@ -123,7 +142,21 @@
     }
 
     /** Live tilt status line and the iOS permission button. */
+    refreshVibration() {
+      const on = this.settings.get('vibration') !== false;
+      this.vibrationTest.hidden = !on;
+      if (!on) {
+        this.vibrationStatus.textContent = '';
+        return;
+      }
+      let support = this.haptics.support;
+      if (support === 'ok' && this.vibrationTested && this.haptics.refused) support = 'refused';
+      // before the first test, only explain problems
+      this.vibrationStatus.textContent = support === 'ok' && !this.vibrationTested ? '' : VIBRATION_STATUS_TEXT[support];
+    }
+
     refresh() {
+      this.refreshVibration();
       const enabled = this.settings.get('tilt');
       const status = this.tilt.status;
       this.sensitivity.disabled = !enabled;

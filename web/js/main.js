@@ -120,6 +120,7 @@
     settings,
     tilt,
     sound,
+    haptics,
     onOpen: () => game.pause(),
     onClose: () => tilt.calibrate(),
   });

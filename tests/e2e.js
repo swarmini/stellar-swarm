@@ -280,6 +280,17 @@ async function screenshot(tab, name) {
       return calls;
     });
     assert.strictEqual(phoneResult.length, 1, 'one pulse while on, none while off: ' + phoneResult);
+    assert.ok(phoneResult[0] >= 30, 'pulse long enough to feel: ' + phoneResult[0] + ' ms');
+    // settings: the test button vibrates and explains the result
+    await phone.evaluate(() => {
+      window.testCalls = [];
+      navigator.vibrate = (ms) => (window.testCalls.push(ms), false); // browser refuses
+    });
+    await phone.locator('#settings-button').click();
+    await phone.locator('#vibration-test').click();
+    const test = await phone.evaluate(() => ({ calls: window.testCalls, text: document.getElementById('vibration-status').textContent }));
+    assert.deepStrictEqual(test.calls, [200]);
+    assert.ok(/refused/.test(test.text), 'status: ' + test.text);
 
     // desktop with a controller
     const desk = await open(browser, { viewport: { width: 1920, height: 1080 } });

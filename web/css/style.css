@@ -284,13 +284,15 @@ body.phone.in-game #touch-buttons {
   outline-offset: 2px;
 }
 
-#tilt-status {
+#tilt-status,
+#vibration-status {
   margin: 4px 0 8px;
   color: var(--dim);
   font-size: 13px;
 }
 
-#tilt-status:empty {
+#tilt-status:empty,
+#vibration-status:empty {
   display: none;
 }
 
@@ -298,7 +300,8 @@ body.phone.in-game #touch-buttons {
   color: var(--ok);
 }
 
-#tilt-permission {
+#tilt-permission,
+#vibration-test {
   width: 100%;
   min-height: 44px;
   margin: 0 0 10px;

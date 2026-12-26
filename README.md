@@ -34,7 +34,8 @@ triple. Clear the swarm to reach the next, faster stage.
 - 👾 **Two-player co-op** on computers and Fire TV, each with their own ship, score and lives.
 - 💥 **Seven power-ups** drop from shot-down aliens on every platform: rapid fire, twin shots,
   shield, piercing laser, bomb, slow motion and extra ships.
-- 📳 **Vibration** on every hit: phone, controller (Chrome / Edge) and Fire TV controllers.
+- 📳 **Vibration** on every hit: Android phones, controllers in Chrome / Edge, and Fire TV controllers
+  (iPhone Safari does not let web pages vibrate; ⚙ → *Test vibration* checks your device).
 - 📱 **One-hand play on phones.** Big sprites; steer with your thumb (or by tilting) and the ship
   fires by itself. The difficulty adapts to how you play.
 - 🕹️ **Arcade feel on computers and TV.** One shot per press (no auto-fire), rising stages, extra lives, saved high score.

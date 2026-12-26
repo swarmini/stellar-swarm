@@ -3,8 +3,10 @@
  * Stellar Swarm — vibration feedback when an enemy is hit.
  *
  * Three routes, used when available:
- *  - phone:      the Vibration API (Android browsers); on iPhone, where Safari has
- *                no Vibration API, the haptic tick of an iOS 18+ switch control;
+ *  - phone:      the Vibration API (Android browsers). Browsers block it inside
+ *                cross-origin frames (such as an embedded preview). iPhone Safari has
+ *                no Vibration API: the haptic tick of an iOS 18+ switch control is
+ *                tried, but iOS only plays it in direct response to a tap;
  *  - gamepads:   the Gamepad API rumble (vibrationActuator), Chrome and Edge;
  *  - Fire TV:    the native wrapper's StellarSwarmTV.vibrate(player, ms) bridge,
  *                which rumbles the controller that player is using.
@@ -12,9 +14,11 @@
 (function (SS) {
   'use strict';
 
+  // many phone motors cannot be felt below about 30 ms
   const PULSE = {
-    hit: { ms: 18, strong: 0.25, weak: 0.55 },
-    big: { ms: 45, strong: 0.8, weak: 0.6 },
+    hit: { ms: 40, strong: 0.3, weak: 0.6 },
+    big: { ms: 90, strong: 0.8, weak: 0.7 },
+    test: { ms: 200, strong: 0.8, weak: 0.8 },
   };
   /** Minimum gap between pulses for one player, so fast fire does not buzz non-stop. */
   const MIN_GAP_MS = 70;
@@ -32,6 +36,25 @@
       this.platform = platform;
       this.lastPulse = [0, 0];
       this.iosSwitch = null;
+      this.refused = false; // the browser answered navigator.vibrate() with false
+    }
+
+    /**
+     * What vibration can do on this device, for the settings dialog:
+     * 'ok' | 'frame' (blocked: page is embedded in another site) | 'ios' | 'unsupported'
+     */
+    get support() {
+      if (!navigator.vibrate) {
+        const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        return ios ? 'ios' : 'unsupported';
+      }
+      return inForeignFrame() ? 'frame' : 'ok';
+    }
+
+    /** Called from the settings "Test vibration" button (a real tap, so iOS may tick too). */
+    test() {
+      this.vibrateDevice(PULSE.test.ms);
+      this.rumbleGamepad(0, PULSE.test);
     }
 
     get enabled() {
@@ -60,7 +83,13 @@
 
     vibrateDevice(ms) {
       if (navigator.vibrate) {
-        navigator.vibrate(ms);
+        let accepted = false;
+        try {
+          accepted = navigator.vibrate(ms);
+        } catch (err) {
+          accepted = false;
+        }
+        this.refused = !accepted;
         return;
       }
       // iPhone: toggling a hidden <input type="checkbox" switch> plays a system haptic (iOS 18+)
@@ -93,6 +122,16 @@
       } catch (err) {
         // rumble not supported by this controller or browser
       }
+    }
+  }
+
+  /** True when the page runs inside a frame of another site, where vibration is blocked. */
+  function inForeignFrame() {
+    if (window.self === window.top) return false;
+    try {
+      return !window.top.location.href;
+    } catch (err) {
+      return true;
     }
   }
 
