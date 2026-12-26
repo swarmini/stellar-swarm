@@ -25,6 +25,15 @@ jobs:
       # actions/checkout cannot fetch SHA-256 repositories yet; a plain clone can
       - name: Check out
         run: git clone --depth 1 --branch "${GITHUB_REF_NAME}" "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" .
+      # stamp the build so open pages notice a new version (web/js/updater.js)
+      # and so browsers fetch fresh scripts and styles instead of cached ones
+      - name: Stamp build id
+        run: |
+          BUILD="${GITHUB_SHA:0:12}-${GITHUB_RUN_NUMBER}"
+          echo "$BUILD" > web/build.txt
+          sed -i "s|<meta name=\"build\" content=\"\">|<meta name=\"build\" content=\"$BUILD\">|" web/index.html
+          sed -i -E "s#(src|href)=\"((js|css)/[^\"]+)\"#\1=\"\2?v=$BUILD\"#g" web/index.html
+          grep -c "?v=$BUILD" web/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

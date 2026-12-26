@@ -392,6 +392,57 @@ async function screenshot(tab, name) {
     }
   });
 
+  await check('hosted page reloads into a newer deployment, but not during a game', async () => {
+    // serve a stamped copy of web/ the way the GitHub Pages workflow does
+    const fs = require('fs');
+    const http = require('http');
+    const os = require('os');
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'swarm-pages-'));
+    fs.cpSync(path.resolve(__dirname, '..', 'web'), root, { recursive: true });
+    const stamp = (build) => {
+      const file = path.join(root, 'index.html');
+      const html = fs.readFileSync(file, 'utf8').replace(/<meta name="build" content="[^"]*">/, '<meta name="build" content="' + build + '">');
+      fs.writeFileSync(file, html);
+      fs.writeFileSync(path.join(root, 'build.txt'), build + '\n');
+    };
+    stamp('old');
+    const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain', '.png': 'image/png', '.woff2': 'font/woff2' };
+    const server = http.createServer((req, res) => {
+      const file = path.join(root, decodeURIComponent(req.url.split('?')[0]).replace(/^\/$/, '/index.html'));
+      fs.readFile(file, (err, data) => {
+        res.writeHead(err ? 404 : 200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
+        res.end(err ? '' : data);
+      });
+    });
+    await new Promise((resolve) => server.listen(0, resolve));
+    try {
+      const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+      const tab = await context.newPage();
+      await tab.goto('http://127.0.0.1:' + server.address().port + '/');
+      await tab.waitForTimeout(500);
+      const build = () => tab.evaluate(() => document.querySelector('meta[name="build"]').content);
+      assert.strictEqual(await build(), 'old');
+
+      // a game is running: a new deployment must not interrupt it
+      await tab.evaluate(() => StellarSwarm.app.game.startGame(1));
+      stamp('new');
+      await tab.waitForTimeout(2100); // checks are at least 2 s apart
+      await tab.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await tab.waitForTimeout(800);
+      assert.strictEqual(await build(), 'old', 'no reload during a game');
+
+      // back on the title screen: reloads into the new build
+      await tab.evaluate(() => StellarSwarm.app.game.setMode(StellarSwarm.MODE.TITLE));
+      await tab.waitForURL(/./, { waitUntil: 'load' });
+      await tab.waitForTimeout(1200);
+      assert.strictEqual(await build(), 'new', 'reloaded into the new build');
+      await context.close();
+    } finally {
+      server.close();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   await check('legacy settings and high score are migrated', async () => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     await context.addInitScript(() => {

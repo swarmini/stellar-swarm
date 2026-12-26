@@ -117,6 +117,7 @@ web/                  the game (open web/index.html directly, no build step)
   js/swarm.js         enemy formation, dive attacks, scoring
   js/powerups.js      power-ups: drops, capsules, effects
   js/haptics.js       vibration on hits (phone, gamepad rumble, Fire TV bridge)
+  js/updater.js       reloads an open hosted page into a newer deployment
   js/difficulty.js    adaptive threat level (phone)
   js/game.js          game rules and state machine (no DOM access)
   js/render.js        draws the game state on the canvas

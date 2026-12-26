@@ -169,6 +169,9 @@
   /** Back button: pause during a game, otherwise the wrapper closes the app. */
   window.nativeIsInGame = () => game.isInGame();
 
+  // hosted page: reload into a newer deployment when back on the title screen
+  const updater = new SS.Updater(() => dialog.isOpen || (game.isInGame() && game.mode !== SS.MODE.OVER));
+
   /* ---------- main loop ---------- */
 
   let last = 0;
@@ -180,6 +183,7 @@
     input.endFrame();
     renderer.draw(game);
     updatePageState();
+    updater.tick();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
