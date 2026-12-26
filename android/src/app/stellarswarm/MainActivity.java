@@ -7,6 +7,7 @@ package app.stellarswarm;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Vibrator;
 import android.util.SparseIntArray;
 import android.view.InputDevice;
 import android.view.InputEvent;
@@ -15,6 +16,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -28,6 +30,8 @@ import android.webkit.WebView;
  * so input is translated here and sent to the page as
  * {@code window.nativeKey(action, down, player)}, where action is one of
  * left, right, up, down, fire, start.
+ *
+ * The page asks for controller rumble through {@code StellarSwarmTV.vibrate(player, ms)}.
  */
 public class MainActivity extends Activity {
     /** Appended to the user agent so the page knows it runs inside this wrapper. */
@@ -57,6 +61,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(true);
         settings.setUserAgentString(settings.getUserAgentString() + USER_AGENT_TOKEN);
         webView.setWebChromeClient(new WebChromeClient());
+        webView.addJavascriptInterface(new PageBridge(), "StellarSwarmTV");
         webView.setFocusable(false); // keys go to dispatchKeyEvent, not to the page
         setContentView(webView);
         hideSystemBars();
@@ -64,6 +69,24 @@ public class MainActivity extends Activity {
     }
 
     /* ---------- page bridge ---------- */
+
+    /** Methods the page can call; they run on a WebView background thread. */
+    private final class PageBridge {
+        /** Rumbles every controller that belongs to the player, if it has a motor. */
+        @JavascriptInterface
+        public void vibrate(int player, int ms) {
+            int duration = Math.max(5, Math.min(ms, 300));
+            synchronized (devicePlayers) {
+                for (int i = 0; i < devicePlayers.size(); i++) {
+                    if (devicePlayers.valueAt(i) != player) continue;
+                    InputDevice device = InputDevice.getDevice(devicePlayers.keyAt(i));
+                    if (device == null) continue;
+                    Vibrator vibrator = device.getVibrator();
+                    if (vibrator != null && vibrator.hasVibrator()) vibrator.vibrate(duration);
+                }
+            }
+        }
+    }
 
     private void send(String action, boolean down, int player) {
         webView.evaluateJavascript(
@@ -80,6 +103,12 @@ public class MainActivity extends Activity {
      * The remote and other non-gamepad devices always control player 1.
      */
     private int playerFor(InputEvent event) {
+        synchronized (devicePlayers) {
+            return assignPlayer(event);
+        }
+    }
+
+    private int assignPlayer(InputEvent event) {
         int source = event.getSource();
         boolean gamepad = (source & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
                 || (source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;

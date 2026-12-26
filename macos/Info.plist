@@ -5,8 +5,8 @@
   <key>CFBundleName</key><string>Stellar Swarm</string>
   <key>CFBundleDisplayName</key><string>Stellar Swarm</string>
   <key>CFBundleIdentifier</key><string>app.stellarswarm.mac</string>
-  <key>CFBundleVersion</key><string>1.1.0</string>
-  <key>CFBundleShortVersionString</key><string>1.1.0</string>
+  <key>CFBundleVersion</key><string>1.2.0</string>
+  <key>CFBundleShortVersionString</key><string>1.2.0</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleExecutable</key><string>StellarSwarm</string>
   <key>CFBundleIconFile</key><string>icon</string>

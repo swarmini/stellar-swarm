@@ -32,9 +32,11 @@ triple. Clear the swarm to reach the next, faster stage.
 
 - 🎮 **Play anywhere.** Keyboard, game controllers, touch, tilt and the Fire TV remote.
 - 👾 **Two-player co-op** on computers and Fire TV, each with their own ship, score and lives.
-- 📱 **One-hand play on phones.** Steer with your thumb (or by tilting); the ship fires by itself.
-  Shot-down aliens drop power-ups (**R**apid fire, **T**win shots, **S**hield), and the game
-  adapts its difficulty to how you play.
+- 💥 **Seven power-ups** drop from shot-down aliens on every platform: rapid fire, twin shots,
+  shield, piercing laser, bomb, slow motion and extra ships.
+- 📳 **Vibration** on every hit: phone, controller (Chrome / Edge) and Fire TV controllers.
+- 📱 **One-hand play on phones.** Big sprites; steer with your thumb (or by tilting) and the ship
+  fires by itself. The difficulty adapts to how you play.
 - 🕹️ **Arcade feel on computers and TV.** One shot per press (no auto-fire), rising stages, extra lives, saved high score.
 - 🎨 **100% original.** Pixel art and sound effects are generated in code; no image or audio files.
 - 📦 **No dependencies, no build step.** Plain HTML, CSS and JavaScript; works offline.
@@ -71,10 +73,26 @@ triple. Clear the swarm to reach the next, faster stage.
 | **Fire TV remote** | ← → | Select | Menu / Back pauses |
 
 - **Two players** share the keyboard (P1: A D + W/Space, P2: ← → + ↑) or use two controllers (the first is P1).
-- **M** toggles sound, **F** toggles fullscreen. On phones, the ⚙ button opens settings (tilt, sensitivity, sound).
-- **Phone power-ups:** <img src="docs/images/capsule-rapid.png" height="14" alt="R"> Rapid fires faster (5 levels),
-  <img src="docs/images/capsule-twin.png" height="14" alt="T"> Twin adds a second, then a third spread shot,
-  <img src="docs/images/capsule-shield.png" height="14" alt="S"> Shield absorbs one hit. Losing a ship costs one level of Rapid and Twin.
+- **M** toggles sound, **V** controller vibration, **F** fullscreen. On phones, the ⚙ button opens settings
+  (tilt, sensitivity, sound, vibration).
+
+### 💥 Power-ups
+
+Shot-down aliens sometimes drop a capsule: fly into it to catch it.
+
+| | Power-up | Effect |
+|---|---|---|
+| <img src="docs/images/capsule-rapid.png" height="14" alt="R"> | **Rapid** | Fires faster, with faster shots (5 levels) |
+| <img src="docs/images/capsule-twin.png" height="14" alt="T"> | **Twin** | Two parallel shots, then a three-way spread |
+| <img src="docs/images/capsule-shield.png" height="14" alt="S"> | **Shield** | Absorbs one hit |
+| <img src="docs/images/capsule-laser.png" height="14" alt="L"> | **Laser** | For 10 seconds, shots pierce through every enemy in their path |
+| <img src="docs/images/capsule-bomb.png" height="14" alt="B"> | **Bomb** | Every diving alien explodes (at least four) and enemy shots vanish |
+| <img src="docs/images/capsule-slow.png" height="14" alt="Z"> | **Slow-mo** | The swarm and its shots slow down for 7 seconds |
+| <img src="docs/images/capsule-life.png" height="14" alt="+"> | **1UP** | An extra ship (rare) |
+
+Losing a ship costs one level of Rapid and Twin and ends the Laser. Active power-ups are shown
+above your reserve ships.
+
 - **Adaptive difficulty (phone):** clean, quick stages make the swarm faster and more aggressive; losing ships eases it off.
 - Works with controllers that browsers recognise as standard gamepads, such as PlayStation, Xbox, 8BitDo and MFi.
   Some generic controllers may map buttons differently.
@@ -96,7 +114,8 @@ web/                  the game (open web/index.html directly, no build step)
   js/input.js         keyboard, gamepads, touch and Fire TV bridge → actions
   js/settings.js      persisted settings and the settings dialog
   js/swarm.js         enemy formation, dive attacks, scoring
-  js/powerups.js      phone power-ups: drops, capsules, upgrades
+  js/powerups.js      power-ups: drops, capsules, effects
+  js/haptics.js       vibration on hits (phone, gamepad rumble, Fire TV bridge)
   js/difficulty.js    adaptive threat level (phone)
   js/game.js          game rules and state machine (no DOM access)
   js/render.js        draws the game state on the canvas

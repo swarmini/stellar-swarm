@@ -5,7 +5,7 @@
  *   docs/images/gameplay.gif          short desktop gameplay clip (needs tools/frames-to-gif.py)
  *   docs/images/screenshot-desktop.png
  *   docs/images/screenshot-phone.png
- *   docs/images/capsule-{rapid,twin,shield}.png
+ *   docs/images/capsule-{rapid,twin,shield,laser,bomb,slow,life}.png
  *
  *   node tools/render-readme-art.js && python3 tools/frames-to-gif.py
  *
@@ -177,7 +177,7 @@ async function renderBanner(page) {
   await canvasPng(desktop, path.join(outDir, 'screenshot-desktop.png'));
 
   // power-up capsule icons for the README controls section
-  for (const type of ['rapid', 'twin', 'shield']) {
+  for (const type of ['rapid', 'twin', 'shield', 'laser', 'bomb', 'slow', 'life']) {
     const icon = await desktop.evaluate((t) => {
       const c = document.createElement('canvas');
       c.width = 56;

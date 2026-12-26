@@ -96,8 +96,8 @@ async function screenshot(tab, name) {
     pages.push(tab);
     await screenshot(tab, 'phone-title');
     let s = await state(tab);
-    assert.strictEqual(s.layout[0], 224);
-    assert.ok(s.layout[1] > 288, 'height ' + s.layout[1]); // taller than the minimum: fills the screen
+    assert.strictEqual(s.layout[0], 176); // narrow logical width = big sprites on screen
+    assert.ok(s.layout[1] > 240, 'height ' + s.layout[1]); // taller than the minimum: fills the screen
     const box = await tab.locator('#game').boundingBox();
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height * 0.8;
@@ -164,7 +164,7 @@ async function screenshot(tab, name) {
     const fast = await rate();
     assert.ok(fast >= slow * 1.6, 'volleys per 2 s: ' + slow + ' -> ' + fast);
     const twinShots = await tab.evaluate(() => StellarSwarm.app.game.players[0].shots.length);
-    assert.ok(twinShots >= 4, 'twin shots on screen: ' + twinShots);
+    assert.ok(twinShots >= 2, 'twin shots on screen: ' + twinShots);
     await screenshot(tab, 'phone-powered');
 
     // a hit removes the shield instead of the ship
@@ -201,16 +201,120 @@ async function screenshot(tab, name) {
     assert.deepStrictEqual(r.levels, [1, 1], 'losing a ship costs one level of each upgrade');
   });
 
-  await check('desktop: no auto-fire, power-ups or adaptive difficulty', async () => {
+  await check('desktop: no auto-fire or adaptive difficulty, but power-ups', async () => {
     const tab = await open(browser, { viewport: { width: 1920, height: 1080 } });
     pages.push(tab);
     const t = await tab.evaluate(() => StellarSwarm.app.tuning);
     assert.strictEqual(t.autoFire, false);
-    assert.strictEqual(t.powerUps, false);
+    assert.strictEqual(t.powerUps, true);
     assert.strictEqual(t.adaptiveDifficulty, false);
     await tab.keyboard.press('Enter');
     await tab.waitForTimeout(3000);
     assert.strictEqual((await state(tab)).shots, 0, 'nothing fires without a key press');
+  });
+
+  await check('power-ups: laser pierces, bomb clears divers, slow-mo, extra ship', async () => {
+    const tab = await open(browser, { viewport: { width: 1920, height: 1080 } });
+    pages.push(tab);
+    await tab.keyboard.press('Enter');
+    await tab.waitForTimeout(3500);
+    const r = await tab.evaluate(() => {
+      const { game } = StellarSwarm.app;
+      const p = game.players[0];
+      const catchIt = (type) => game.collectPowerUp(p, type);
+
+      // laser: one shot fired up a column passes through every enemy in it
+      catchIt('laser');
+      const column = game.swarm.enemies.filter((e) => e.state === 'formation');
+      const target = column[column.length - 1];
+      const inColumn = game.swarm.enemies.filter((e) => Math.abs(e.x - target.x) < 3).length;
+      const before = game.swarm.count;
+      p.shots.push({ x: target.x, y: target.y + 4, vx: 0, laser: true });
+      for (let i = 0; i < 40; i++) game.resolveCollisions(), p.shots.forEach((s) => (s.y -= 2));
+      const laserKills = before - game.swarm.count;
+
+      // bomb: divers explode and enemy shots vanish
+      game.enemyShots.push({ x: 10, y: 10, vx: 0, vy: 10 });
+      const dove = game.swarm.enemies.slice(0, 3);
+      dove.forEach((e) => (e.state = 'dive'));
+      const beforeBomb = game.swarm.count;
+      catchIt('bomb');
+      const bombKills = beforeBomb - game.swarm.count;
+
+      catchIt('slow');
+      const lives = p.lives;
+      catchIt('life');
+      return { inColumn, laserKills, bombKills, shots: game.enemyShots.length, slow: game.slowTime > 6, lives: p.lives - lives };
+    });
+    assert.ok(r.inColumn >= 2 && r.laserKills >= 2, 'laser kills ' + r.laserKills + ' of ' + r.inColumn);
+    assert.ok(r.bombKills >= 4, 'bomb kills ' + r.bombKills);
+    assert.strictEqual(r.shots, 0);
+    assert.ok(r.slow);
+    assert.strictEqual(r.lives, 1);
+    await tab.waitForTimeout(300);
+    await screenshot(tab, 'desktop-powerups');
+  });
+
+  await check('vibration: phone on each hit, toggle in settings, gamepad rumble, Fire TV bridge', async () => {
+    // phone
+    const phone = await open(browser, Object.assign({}, devices['Pixel 7']));
+    pages.push(phone);
+    const phoneResult = await phone.evaluate(() => {
+      const calls = [];
+      navigator.vibrate = (ms) => calls.push(ms);
+      const { game } = StellarSwarm.app;
+      game.startGame(1);
+      const p = game.players[0];
+      const hit = () => {
+        game.haptics.lastPulse = [0, 0];
+        game.destroyEnemy(game.swarm.enemies[game.swarm.enemies.length - 1], p);
+      };
+      hit();
+      game.settings.set('vibration', false);
+      hit();
+      game.settings.set('vibration', true);
+      return calls;
+    });
+    assert.strictEqual(phoneResult.length, 1, 'one pulse while on, none while off: ' + phoneResult);
+
+    // desktop with a controller
+    const desk = await open(browser, { viewport: { width: 1920, height: 1080 } });
+    pages.push(desk);
+    const effects = await desk.evaluate(() => {
+      const effects = [];
+      const pad = {
+        index: 0,
+        connected: true,
+        mapping: 'standard',
+        axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+        vibrationActuator: { playEffect: (type, params) => (effects.push([type, params.strongMagnitude]), Promise.resolve('complete')) },
+      };
+      navigator.getGamepads = () => [pad];
+      const { game, input } = StellarSwarm.app;
+      input.pollGamepads();
+      game.startGame(1);
+      game.destroyEnemy(game.swarm.enemies[game.swarm.enemies.length - 1], game.players[0]);
+      return effects;
+    });
+    assert.strictEqual(effects.length, 1);
+    assert.strictEqual(effects[0][0], 'dual-rumble');
+
+    // Fire TV
+    const tv = await open(browser, {
+      viewport: { width: 960, height: 540 },
+      userAgent: 'Mozilla/5.0 (Linux; Android 9; AFTMM) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36 StellarSwarmTV',
+    });
+    pages.push(tv);
+    const tvCalls = await tv.evaluate(() => {
+      const calls = [];
+      window.StellarSwarmTV = { vibrate: (player, ms) => calls.push([player, ms]) };
+      const { game } = StellarSwarm.app;
+      game.startGame(2);
+      game.destroyEnemy(game.swarm.enemies[game.swarm.enemies.length - 1], game.players[1]);
+      return calls;
+    });
+    assert.deepStrictEqual(tvCalls.map((c) => c[0]), [1], 'player 2 controller rumbles');
   });
 
   await check('phone: tilt steering, settings dialog persists choices', async () => {
@@ -257,7 +361,7 @@ async function screenshot(tab, name) {
     await tab.waitForTimeout(300);
     const r = await tab.evaluate(() => ({ hi: StellarSwarm.app.game.highScore, settings: StellarSwarm.app.settings.values }));
     assert.strictEqual(r.hi, 12340);
-    assert.deepStrictEqual(r.settings, { tilt: false, tiltSensitivity: 1.5, audio: false });
+    assert.deepStrictEqual(r.settings, { tilt: false, tiltSensitivity: 1.5, audio: false, vibration: true });
     await context.close();
   });
 

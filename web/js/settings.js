@@ -8,7 +8,7 @@
   const { storage } = SS.util;
   const { STORAGE_KEYS } = SS.config;
 
-  const DEFAULTS = { tilt: true, tiltSensitivity: 1, audio: true };
+  const DEFAULTS = { tilt: true, tiltSensitivity: 1, audio: true, vibration: true };
 
   class Settings {
     constructor() {
@@ -65,6 +65,7 @@
       this.tiltToggle = $('setting-tilt');
       this.sensitivity = $('setting-sensitivity');
       this.audioToggle = $('setting-audio');
+      this.vibrationToggle = $('setting-vibration');
       this.status = $('tilt-status');
       this.permissionButton = $('tilt-permission');
 
@@ -80,6 +81,7 @@
         settings.set('audio', this.audioToggle.checked);
         sound.muted = !this.audioToggle.checked;
       });
+      this.vibrationToggle.addEventListener('change', () => settings.set('vibration', this.vibrationToggle.checked));
       this.permissionButton.addEventListener('click', () => tilt.retryPermission());
       $('settings-close').addEventListener('click', () => this.close());
       this.root.addEventListener('click', (event) => {
@@ -105,6 +107,7 @@
       this.tiltToggle.checked = this.settings.get('tilt');
       this.sensitivity.value = this.settings.get('tiltSensitivity');
       this.audioToggle.checked = !this.sound.muted;
+      this.vibrationToggle.checked = this.settings.get('vibration') !== false;
       this.root.hidden = false;
       this.onOpen();
       this.tiltToggle.focus();

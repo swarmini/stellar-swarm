@@ -81,6 +81,11 @@
 
   const EFFECTS = {
     shot: (s) => s.tone(1400, 300, 0.12, 'square', 0.04),
+    laser: (s) => s.tone(2200, 600, 0.14, 'sawtooth', 0.03),
+    bomb: (s) => {
+      s.noise(0.7, 0.3, 1800);
+      s.tone(220, 40, 0.6, 'triangle', 0.14);
+    },
     menu: (s) => s.tone(900, 700, 0.06, 'square', 0.03),
     enemyHit: (s) => {
       s.noise(0.25, 0.18, 4000);

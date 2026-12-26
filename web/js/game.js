@@ -28,7 +28,7 @@
     gameOverInputDelay: 2,
   };
 
-  const SHIP = { margin: 9, bottomOffset: 30, hitHalfWidth: 5, collideX: 10, collideY: 9 };
+  const SHIP = { margin: 9, hitHalfWidth: 5, collideX: 10, collideY: 9 };
   const STAR_COLORS = ['#ffffff', '#7dff8a', '#39d5ff', '#ff5bd6', '#ffd23f'];
 
   class Player {
@@ -37,16 +37,17 @@
       this.label = index ? '2UP' : '1UP';
       this.shotColor = index ? '#7dff8a' : '#ffd23f';
       this.x = layout.width / 2;
-      this.y = layout.height - SHIP.bottomOffset;
+      this.y = layout.height - layout.shipBottom;
       this.alive = true;
       this.lives = tuning.startLives; // includes the ship in play
       this.score = 0;
       this.nextExtraLife = tuning.firstExtraLife;
       this.shots = [];
       this.fireTimer = 0; // auto-fire countdown
-      this.rapid = 0; // power-up levels (phone mode)
+      this.rapid = 0; // power-ups
       this.twin = 0;
       this.shield = false;
+      this.laserTime = 0;
       this.queuedShots = 0;
       this.queueTimer = 0;
       this.invulnerable = 0;
@@ -73,16 +74,19 @@
      * @param {SS.TiltSensor} deps.tilt
      * @param {SS.Settings} deps.settings
      */
-    constructor({ layout, tuning, input, sound, tilt, settings }) {
+    constructor({ layout, tuning, input, sound, tilt, settings, haptics }) {
       this.layout = layout;
       this.tuning = tuning;
       this.input = input;
       this.sound = sound;
       this.tilt = tilt;
       this.settings = settings;
+      this.haptics = haptics;
 
       this.swarm = new SS.Swarm(layout);
-      this.powerUps = new SS.PowerUps(layout);
+      this.powerUps = new SS.PowerUps(layout, tuning.dropRate);
+      this.slowTime = 0; // SLOW power-up
+      this.flash = 0; // BOMB screen flash
       this.difficulty = new SS.Difficulty(tuning.adaptiveDifficulty);
       this.mode = MODE.TITLE;
       this.paused = false;
@@ -111,7 +115,7 @@
 
     /** The phone playfield height changed (rotation, browser bars). */
     onResize() {
-      this.players.forEach((p) => (p.y = this.layout.height - SHIP.bottomOffset));
+      this.players.forEach((p) => (p.y = this.layout.height - this.layout.shipBottom));
       this.stars.forEach((star) => (star.y = Math.min(star.y, this.layout.height - 1)));
     }
 
@@ -128,6 +132,8 @@
       this.updateEffects(dt);
 
       if (this.input.wasPressed('KeyM')) this.toggleSound();
+      if (this.input.wasPressed('KeyV')) this.toggleVibration();
+      if (this.flash > 0) this.flash -= dt;
 
       if (this.mode === MODE.TITLE) return this.updateTitle(dt);
       if (this.mode === MODE.OVER) return this.updateGameOver(dt);
@@ -138,10 +144,13 @@
       this.modeTime += dt;
       const drag = this.input.consumeDrag();
       this.players.forEach((player) => this.updatePlayer(player, dt, drag));
-      this.swarm.update(dt, this.swarmContext());
+      // SLOW slows the swarm and its shots, not the ships
+      if (this.slowTime > 0) this.slowTime -= dt;
+      const enemyDt = this.slowTime > 0 ? dt * SS.PowerUps.SLOW_FACTOR : dt;
+      this.swarm.update(enemyDt, this.swarmContext());
       if (this.tuning.powerUps) this.powerUps.update(dt, this.players, (p, type) => this.collectPowerUp(p, type));
       if (this.mode === MODE.PLAY) this.difficulty.tick(dt);
-      this.updateEnemyShots(dt);
+      this.updateEnemyShots(enemyDt);
       this.resolveCollisions();
 
       if (this.players.every((p) => p.eliminated)) return this.endGame();
@@ -191,6 +200,7 @@
     startStage() {
       this.swarm.reset();
       this.powerUps.reset();
+      this.slowTime = 0;
       this.difficulty.startStage();
       this.enemyShots = [];
       this.players.forEach((p) => (p.shots = []));
@@ -272,7 +282,7 @@
         const canShoot = this.mode === MODE.PLAY || this.mode === MODE.READY;
         if (t.autoFire) {
           p.fireTimer -= dt;
-          if (canShoot && p.fireTimer <= 0 && p.shots.length < t.maxShots) {
+          if (canShoot && p.fireTimer <= 0 && this.hasShotSlot(p)) {
             this.fireVolley(p);
             p.fireTimer = SS.PowerUps.fireInterval(p);
           }
@@ -282,17 +292,19 @@
             p.queuedShots = Math.min(t.fireBufferMax, p.queuedShots + controls.fire);
             p.queueTimer = t.fireBufferTime;
           }
-          if (p.queuedShots > 0 && canShoot && p.shots.length < t.maxShots) {
+          if (p.queuedShots > 0 && canShoot && this.hasShotSlot(p)) {
             this.fireVolley(p);
             p.queuedShots--;
           }
         }
       }
 
+      const shotSpeed = t.shotSpeed * SS.PowerUps.shotSpeedFactor(p);
       p.shots.forEach((shot) => {
         shot.x += shot.vx * dt;
-        shot.y -= t.shotSpeed * dt;
+        shot.y -= shotSpeed * dt;
       });
+      if (p.laserTime > 0) p.laserTime -= dt;
       p.shots = p.shots.filter((shot) => shot.y > -4 && shot.x > -4 && shot.x < this.layout.width + 4);
 
       if (p.queueTimer > 0) {
@@ -304,9 +316,19 @@
       if (!p.alive && p.lives > 0) this.updateRespawn(p, dt);
     }
 
+    /**
+     * Shots on screen are limited per volley, so TWIN does not use up the
+     * limit faster. With fire-per-press, RAPID also raises the limit.
+     */
+    hasShotSlot(p) {
+      const volleys = this.tuning.maxShots + (this.tuning.autoFire ? 0 : p.rapid * 2);
+      return p.shots.length < volleys * SS.PowerUps.volley(p).length;
+    }
+
     fireVolley(p) {
-      SS.PowerUps.volley(p).forEach((v) => p.shots.push({ x: p.x + v.dx, y: p.y - 7, vx: v.vx }));
-      this.sound.play('shot');
+      const laser = p.laserTime > 0;
+      SS.PowerUps.volley(p).forEach((v) => p.shots.push({ x: p.x + v.dx, y: p.y - 7, vx: v.vx, laser }));
+      this.sound.play(laser ? 'laser' : 'shot');
     }
 
     collectPowerUp(p, type) {
@@ -314,6 +336,21 @@
       const info = SS.POWER_UP_TYPES[type];
       this.popups.push({ x: p.x, y: p.y - 18, age: 0, text: info.label, color: info.color });
       this.sound.play('powerUp');
+      if (type === 'slow') this.slowTime = SS.PowerUps.DURATION.slow;
+      if (type === 'bomb') this.detonate(p);
+    }
+
+    /** BOMB: every diving enemy explodes (at least four enemies) and enemy shots vanish. */
+    detonate(p) {
+      this.flash = 0.35;
+      this.sound.play('bomb');
+      this.enemyShots = [];
+      const enemies = this.swarm.enemies;
+      const targets = enemies.filter((e) => e.state === 'dive');
+      const others = enemies.filter((e) => e.state !== 'dive').sort(() => Math.random() - 0.5);
+      while (targets.length < 4 && others.length) targets.push(others.pop());
+      targets.forEach((e) => this.destroyEnemy(e, p, true));
+      if (this.haptics) this.haptics.pulse(p.index, 'big');
     }
 
     updateRespawn(p, dt) {
@@ -417,7 +454,7 @@
           const hit = enemies.find((e) => Math.abs(shot.x - e.x) <= SS.ENEMY_TYPES[e.type].halfWidth && Math.abs(shot.y - e.y) <= 5);
           if (hit) {
             this.destroyEnemy(hit, p);
-            p.shots.splice(s, 1);
+            if (!shot.laser) p.shots.splice(s, 1); // LASER shots keep going
           }
         }
       });
@@ -439,14 +476,15 @@
       });
     }
 
-    destroyEnemy(enemy, player) {
+    destroyEnemy(enemy, player, quiet) {
       const type = SS.ENEMY_TYPES[enemy.type];
       const result = this.swarm.destroy(enemy);
       this.sound.play(enemy.type === 'queen' ? 'queenHit' : 'enemyHit');
       this.explode(enemy.x, enemy.y, type.debris, enemy.type === 'queen' ? 26 : 16, enemy.type === 'queen' ? 70 : 55);
       if (result.bonus) this.popups.push({ x: enemy.x, y: enemy.y, age: 0, text: String(result.points), color: player.shotColor });
       this.addScore(player, result.points);
-      if (this.tuning.powerUps) this.powerUps.maybeDrop(enemy, player);
+      if (this.tuning.powerUps) this.powerUps.maybeDrop(enemy, player, this.players.length);
+      if (this.haptics && !quiet) this.haptics.pulse(player.index, enemy.type === 'queen' ? 'big' : 'hit');
     }
 
     /* ---------- effects ---------- */
@@ -492,6 +530,12 @@
           star.x = Math.random() * this.layout.width;
         }
       });
+    }
+
+    toggleVibration() {
+      const on = this.settings.get('vibration') === false;
+      this.settings.set('vibration', on);
+      this.popups.push({ x: this.layout.width / 2, y: this.layout.height / 2 + 30, age: 0, text: on ? 'VIBRATION ON' : 'VIBRATION OFF', color: '#b9a6ff' });
     }
 
     toggleSound() {

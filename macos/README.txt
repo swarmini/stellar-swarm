@@ -15,7 +15,7 @@ with an up-to-date Safari, Chrome or Firefox.
 
 CONTROLS
 Keyboard:  Arrows or A/D move - Space, Z or Up fire - Enter start
-           P or Esc pause - M sound - F fullscreen
+           P or Esc pause - M sound - V vibration - F fullscreen
 Controller: d-pad or left stick move - face buttons or shoulders fire
             Start start / pause (Options on PlayStation, Menu on Xbox)
 One shot per press (no auto-fire), up to 6 shots on screen.
@@ -32,10 +32,15 @@ browsers only detect a controller after its first button press.
 Chrome is the most reliable browser for controllers.
 
 PHONES
-Phones get a one-hand portrait mode: drag a finger or tilt the phone to move,
-the ship fires by itself. Shot-down aliens drop power-ups (R rapid fire,
-T twin shots, S shield) and the difficulty adapts to how you play.
-Right edge: pause and settings (tilt on/off, sensitivity, sound).
+POWER-UPS: shot-down aliens sometimes drop a capsule; fly into it.
+R rapid fire, T twin shots, S shield, L piercing laser, B bomb,
+Z slow motion, + extra ship. Controllers vibrate on each hit
+(Chrome / Edge); V turns vibration on or off.
+
+Phones get a one-hand portrait mode with big sprites: drag a finger or tilt
+the phone to move, the ship fires by itself, and the difficulty adapts to
+how you play. Right edge: pause and settings (tilt, sensitivity, sound,
+vibration).
 
 LICENSE
 Copyright (C) 2026 Mario Ruggieri.

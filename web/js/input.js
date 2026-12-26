@@ -69,6 +69,7 @@
       this.held = new Set();
       this.presses = new Map();
       this.pads = [{}, {}];
+      this.padIndices = [-1, -1]; // Gamepad API index of each player's controller
       this.padCount = 0;
       this.onPadCountChange = null;
       this.drag = { pointerId: null, lastX: 0, dx: 0 };
@@ -147,12 +148,20 @@
           if (state[action] && !previous[slot][action]) this.addPress('pad' + slot + ':' + action);
         });
         if (state.fire || state.start) this.onActivity();
+        this.padIndices[slot] = gamepad.index;
         this.pads[slot++] = state;
       }
       if (slot !== this.padCount) {
         this.padCount = slot;
         if (this.onPadCountChange) this.onPadCountChange(slot);
       }
+    }
+
+    /** The Gamepad object of a player's controller, or null (used for rumble). */
+    gamepadFor(slot) {
+      const index = this.padIndices[slot];
+      if (index < 0 || !navigator.getGamepads) return null;
+      return navigator.getGamepads()[index] || null;
     }
 
     /* ---------- frame lifecycle ---------- */

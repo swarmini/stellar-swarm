@@ -52,19 +52,22 @@
    */
   function createLayout(platform, viewport) {
     if (platform.phone) {
-      const width = 224;
+      // a narrow logical width makes every sprite bigger on screen, so the
+      // thumb does not hide the ship and the enemies stay easy to see
+      const width = 176;
       const ratio = viewport.width > 0 ? viewport.height / viewport.width : 0;
-      const height = ratio > 0 ? clamp(Math.floor(width * ratio), 288, 460) : 288;
+      const height = ratio > 0 ? clamp(Math.floor(width * ratio), 240, 380) : 300;
       return {
         width,
         height,
-        scale: 3,
-        columns: 10,
+        scale: 4,
+        columns: 8,
         columnSpacing: 18,
-        sway: 20,
-        rowTop: 42,
+        sway: 12,
+        rowTop: 40,
         rowHeight: 15,
-        queenColumns: [2, 4, 5, 7],
+        queenColumns: [2, 3, 4, 5],
+        shipBottom: 50, // leaves room under the ship for the thumb
       };
     }
     return {
@@ -77,6 +80,7 @@
       rowTop: 36,
       rowHeight: 16,
       queenColumns: [3, 5, 6, 7, 8, 10],
+      shipBottom: 30,
     };
   }
 
@@ -87,7 +91,9 @@
       shotSpeed: 300,
       // phones fire automatically (one-hand play); computers and TV fire one shot per press
       autoFire: platform.phone,
-      powerUps: platform.phone,
+      powerUps: true,
+      // the phone formation is smaller, so each enemy drops capsules a bit more often
+      dropRate: platform.phone ? 1.5 : 1,
       adaptiveDifficulty: platform.phone,
       // shots stay on screen longer on the taller phone playfield, so allow more of them
       maxShots: platform.phone ? 24 : 6,

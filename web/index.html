@@ -48,6 +48,7 @@
     <p id="tilt-status" role="status"></p>
     <button type="button" id="tilt-permission" hidden>Enable motion sensors</button>
     <label class="setting"><span>Sound</span><input type="checkbox" id="setting-audio" class="switch"></label>
+    <label class="setting"><span>Vibration<small>when you hit an enemy</small></span><input type="checkbox" id="setting-vibration" class="switch"></label>
     <button type="button" id="settings-close">Close</button>
     <p class="source">Free software (AGPL-3.0): <a href="https://github.com/swarmini/stellar-swarm" target="_blank" rel="noopener">source code</a></p>
   </div>
@@ -55,7 +56,9 @@
 
 <aside id="help">
   <h2>Keyboard</h2>
-  <p><b>Arrows</b> or <b>A D</b> move<br><b>Space</b>, <b>Z</b> or <b>↑</b> fire<br><b>Enter</b> start<br><b>P</b> or <b>Esc</b> pause<br><b>M</b> sound on/off<br><b>F</b> fullscreen</p>
+  <p><b>Arrows</b> or <b>A D</b> move<br><b>Space</b>, <b>Z</b> or <b>↑</b> fire<br><b>Enter</b> start<br><b>P</b> or <b>Esc</b> pause<br><b>M</b> sound on/off<br><b>V</b> controller vibration on/off<br><b>F</b> fullscreen</p>
+  <h2>Power-ups</h2>
+  <p>Fly into the falling capsules:<br><b style="color:#ffa630">R</b> rapid fire · <b style="color:#7dff8a">T</b> twin shots<br><b style="color:#39d5ff">S</b> shield · <b style="color:#ff5bd6">L</b> piercing laser<br><b style="color:#ff3b5c">B</b> bomb · <b style="color:#b9a6ff">Z</b> slow motion · <b>+</b> extra ship</p>
   <h2>Two players</h2>
   <p>P1: <b>A D</b> move, <b>W</b> or <b>Space</b> fire<br>P2: <b>← →</b> move, <b>↑</b> fire<br>Two controllers: the first is P1, the second P2</p>
   <h2>Controller</h2>
@@ -75,6 +78,7 @@
 <script src="js/settings.js"></script>
 <script src="js/swarm.js"></script>
 <script src="js/powerups.js"></script>
+<script src="js/haptics.js"></script>
 <script src="js/difficulty.js"></script>
 <script src="js/game.js"></script>
 <script src="js/render.js"></script>

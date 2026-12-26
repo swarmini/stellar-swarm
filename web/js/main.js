@@ -90,7 +90,8 @@
     playfieldWidth: layout.width,
     onActivity: () => sound.unlock(),
   });
-  const game = new SS.Game({ layout, tuning, input, sound, tilt, settings });
+  const haptics = new SS.Haptics({ input, settings, platform });
+  const game = new SS.Game({ layout, tuning, input, sound, tilt, settings, haptics });
   const renderer = new SS.Renderer(canvas, layout, SS.sprites.buildSprites(), platform);
 
   applyCanvasSize();

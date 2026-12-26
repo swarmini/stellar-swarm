@@ -26,6 +26,7 @@
     enemyShot: '#ff5bd6',
     white: '#ffffff',
     capsuleInk: '#17102f',
+    laser: '#ff5bd6',
     flame: '#ffa630',
   };
 
@@ -151,25 +152,32 @@
             ctx.fillRect(Math.round(p.x), p.y - 9, 1, 3);
           }
         }
-        ctx.fillStyle = p.shotColor;
-        p.shots.forEach((shot) => ctx.fillRect(Math.round(shot.x), Math.round(shot.y), 1, 5));
+        p.shots.forEach((shot) => {
+          if (shot.laser) {
+            ctx.fillStyle = COLORS.laser;
+            ctx.fillRect(Math.round(shot.x), Math.round(shot.y) - 3, 1, 9);
+          } else {
+            ctx.fillStyle = p.shotColor;
+            ctx.fillRect(Math.round(shot.x), Math.round(shot.y), 1, 5);
+          }
+        });
       });
     }
 
     /** Power-up capsule: a coloured disc with its letter. */
-    drawCapsule(type, x, y) {
+    drawCapsule(type, x, y, radius = 6) {
       const info = SS.POWER_UP_TYPES[type];
       const ctx = this.ctx;
       ctx.fillStyle = info.color;
       ctx.beginPath();
-      ctx.arc(Math.round(x), Math.round(y), 6, 0, Math.PI * 2);
+      ctx.arc(Math.round(x), Math.round(y), radius, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = COLORS.white;
-      ctx.fillRect(Math.round(x) - 3, Math.round(y) - 4, 2, 1);
+      ctx.fillStyle = type === 'life' ? COLORS.label : COLORS.white;
+      if (type !== 'life') ctx.fillRect(Math.round(x) - 3, Math.round(y) - 4, 2, 1);
       ctx.save();
-      ctx.font = '6px ' + FONT;
+      ctx.font = (radius >= 6 ? 6 : 5) + 'px ' + FONT;
       ctx.textBaseline = 'middle';
-      this.text(info.letter, Math.round(x) + 0.5, Math.round(y) + 0.5, COLORS.capsuleInk, 'center');
+      this.text(info.letter, Math.round(x) + 0.5, Math.round(y) + 0.5, type === 'life' ? COLORS.label : COLORS.capsuleInk, 'center');
       ctx.restore();
     }
 
@@ -212,6 +220,7 @@
       this.text('HIGH SCORE', L.width / 2, 4, COLORS.label, 'center');
       this.text(padScore(game.highScore), L.width / 2, 14, COLORS.text, 'center');
 
+      this.drawPowerUpStatus(game);
       const reserveShown = (p) => Math.min(p.reserve, 5);
       if (p1) for (let i = 0; i < reserveShown(p1); i++) this.ctx.drawImage(this.sprites.ships[0], 6 + i * 17, L.height - 14);
       if (p2) {
@@ -231,8 +240,43 @@
       }
     }
 
+    /** Active power-ups of each player, just above their reserve ships. */
+    drawPowerUpStatus(game) {
+      const L = this.layout;
+      const y = L.height - 24;
+      game.players.forEach((p) => {
+        if (!p.alive) return;
+        const items = [];
+        if (p.rapid) items.push(['rapid', p.rapid]);
+        if (p.twin) items.push(['twin', p.twin]);
+        if (p.shield) items.push(['shield', 0]);
+        if (p.laserTime > 0 && (p.laserTime > 2 || this.blink(8))) items.push(['laser', 0]);
+        if (game.slowTime > 0 && (game.slowTime > 2 || this.blink(8))) items.push(['slow', 0]);
+        let x = p.index ? L.width - 11 : 11;
+        const step = p.index ? -1 : 1;
+        items.forEach(([type, level]) => {
+          this.drawCapsule(type, x, y, 5);
+          if (level) {
+            this.ctx.save();
+            this.ctx.font = '6px ' + FONT;
+            this.text(String(level), x + step * 7, y - 3, SS.POWER_UP_TYPES[type].color, p.index ? 'right' : 'left');
+            this.ctx.restore();
+          }
+          x += step * (level ? 21 : 13);
+        });
+      });
+    }
+
     drawOverlays(game) {
       const L = this.layout;
+      if (game.slowTime > 0) {
+        this.ctx.fillStyle = 'rgba(120,100,255,0.08)';
+        this.ctx.fillRect(0, 0, L.width, L.height);
+      }
+      if (game.flash > 0) {
+        this.ctx.fillStyle = 'rgba(255,255,255,' + (game.flash / 0.35) * 0.6 + ')';
+        this.ctx.fillRect(0, 0, L.width, L.height);
+      }
       const cx = L.width / 2;
       const cy = L.height / 2;
       if (game.banner && (game.mode === MODE.READY || game.mode === MODE.CLEAR)) {
@@ -273,18 +317,10 @@
         this.sprite(this.sprites.enemies[type][frame], left, (108 + i * 17) * k);
         this.text(line, left + 16, (104 + i * 17) * k, '#e8e4ff');
       });
-      if (game.tuning.powerUps) {
-        // phone: power-up legend instead of the scoring notes
-        this.text('CATCH POWER-UPS', cx, 172 * k, COLORS.muted, 'center');
-        [['rapid', 'FAST'], ['twin', 'TWIN'], ['shield', 'SHIELD']].forEach(([type, label], i) => {
-          const x = cx - 78 + i * 56;
-          this.drawCapsule(type, x, 190 * k);
-          this.text(label, x + 9, 186 * k, SS.POWER_UP_TYPES[type].color);
-        });
-      } else {
-        this.text('PARKED / DIVING', cx, 174 * k, COLORS.muted, 'center');
-        this.text('ESCORTS FIRST: QUEEN x2 x3', cx, 187 * k, COLORS.gold, 'center');
-      }
+      // power-up legend: one capsule of each type
+      this.text(L.width < 300 ? 'CATCH POWER-UPS' : 'ESCORTS FIRST: QUEEN x2 x3   CATCH POWER-UPS', cx, 172 * k, L.width < 300 ? COLORS.muted : COLORS.gold, 'center');
+      const types = Object.keys(SS.POWER_UP_TYPES);
+      types.forEach((type, i) => this.drawCapsule(type, cx + (i - (types.length - 1) / 2) * 20, 190 * k));
 
       if (game.tuning.twoPlayerAllowed) {
         ['1 PLAYER', '2 PLAYERS'].forEach((label, i) => {
@@ -302,7 +338,7 @@
       }
 
       if (this.blink(2)) this.text(this.platform.touch ? 'TAP TO START' : 'PRESS ENTER OR START', cx, 246 * k, COLORS.text, 'center');
-      this.text('EXTRA LIFE AT 5000 POINTS', cx, 264 * k, COLORS.green, 'center');
+      this.text(L.width < 300 ? 'EXTRA LIFE 5000 PTS' : 'EXTRA LIFE AT 5000 POINTS', cx, 264 * k, COLORS.green, 'center');
     }
   }
 
