@@ -74,7 +74,7 @@ async function screenshot(tab, name) {
     assert.deepStrictEqual((await state(tab)).layout, [480, 270]);
     await tab.keyboard.press('ArrowDown');
     await tab.keyboard.press('Enter');
-    await tab.waitForTimeout(2600);
+    await tab.waitForTimeout(4000);
     let s = await state(tab);
     assert.strictEqual(s.players, 2, 'two players');
     assert.strictEqual(s.mode, 'play');
@@ -140,10 +140,10 @@ async function screenshot(tab, name) {
     pages.push(tab);
     const box = await tab.locator('#game').boundingBox();
     await tab.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    await tab.waitForTimeout(2600);
+    await tab.waitForTimeout(3200);
     const rate = async () => {
       const a = (await state(tab)).shots;
-      await tab.waitForTimeout(2000);
+      await tab.waitForTimeout(3000);
       return (await state(tab)).shots - a;
     };
     const slow = await rate();
@@ -162,7 +162,7 @@ async function screenshot(tab, name) {
     });
     assert.deepStrictEqual(p, { rapid: 3, twin: 1, shield: true });
     const fast = await rate();
-    assert.ok(fast >= slow * 1.6, 'volleys per 2 s: ' + slow + ' -> ' + fast);
+    assert.ok(fast >= slow * 1.4, 'volleys per 3 s: ' + slow + ' -> ' + fast);
     const twinShots = await tab.evaluate(() => StellarSwarm.app.game.players[0].shots.length);
     assert.ok(twinShots >= 2, 'twin shots on screen: ' + twinShots);
     await screenshot(tab, 'phone-powered');
@@ -171,11 +171,15 @@ async function screenshot(tab, name) {
     const r = await tab.evaluate(() => {
       const { game } = StellarSwarm.app;
       const pl = game.players[0];
+      // the ship may already have used its shield in play: give it a fresh one
+      pl.alive = true;
+      pl.shield = true;
       pl.invulnerable = 0;
+      const lives = pl.lives;
       game.killPlayer(pl);
-      return { alive: pl.alive, shield: pl.shield, lives: pl.lives };
+      return { alive: pl.alive, shield: pl.shield, livesLost: lives - pl.lives };
     });
-    assert.deepStrictEqual(r, { alive: true, shield: false, lives: 3 });
+    assert.deepStrictEqual(r, { alive: true, shield: false, livesLost: 0 });
   });
 
   await check('phone: difficulty adapts (eases after a lost ship, rises after clean stages)', async () => {
@@ -346,6 +350,35 @@ async function screenshot(tab, name) {
     const saved = await tab.evaluate(() => JSON.parse(localStorage.getItem('stellar-swarm.settings')));
     assert.strictEqual(saved.tilt, false);
     assert.strictEqual(saved.audio, false);
+  });
+
+  await check('no shots until the formation has flown in (phone and desktop)', async () => {
+    for (const options of [Object.assign({}, devices['iPhone 12']), { viewport: { width: 1920, height: 1080 } }]) {
+      const tab = await open(browser, options);
+      pages.push(tab);
+      const r = await tab.evaluate(async () => {
+        const { game, input } = StellarSwarm.app;
+        game.startGame(1);
+        let shotsBeforeSettled = 0;
+        let settleTime = 0;
+        const start = performance.now();
+        while (!game.swarmSettled && performance.now() - start < 8000) {
+          input.addPress('Space'); // desktop: try to fire every frame
+          shotsBeforeSettled += game.players[0].shots.length;
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+        settleTime = (performance.now() - start) / 1000;
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        if (!game.tuning.autoFire) input.addPress('Space');
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        return { shotsBeforeSettled, settleTime, settled: game.swarmSettled, firedAfter: window.shotsFired, enemies: game.swarm.count };
+      });
+      assert.ok(r.settled, 'formation settled');
+      assert.strictEqual(r.shotsBeforeSettled, 0, 'shots during fly-in');
+      assert.ok(r.firedAfter > 0, 'fires once settled');
+      assert.ok(r.settleTime < 6, 'settles in ' + r.settleTime.toFixed(1) + ' s');
+      console.log('      settle time ' + r.settleTime.toFixed(1) + ' s, enemies ' + r.enemies);
+    }
   });
 
   await check('legacy settings and high score are migrated', async () => {

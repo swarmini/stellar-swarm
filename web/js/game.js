@@ -148,6 +148,7 @@
       if (this.slowTime > 0) this.slowTime -= dt;
       const enemyDt = this.slowTime > 0 ? dt * SS.PowerUps.SLOW_FACTOR : dt;
       this.swarm.update(enemyDt, this.swarmContext());
+      if (!this.swarmSettled) this.swarmSettled = this.swarm.enemies.every((e) => e.state !== 'return');
       if (this.tuning.powerUps) this.powerUps.update(dt, this.players, (p, type) => this.collectPowerUp(p, type));
       if (this.mode === MODE.PLAY) this.difficulty.tick(dt);
       this.updateEnemyShots(enemyDt);
@@ -201,6 +202,7 @@
       this.swarm.reset();
       this.powerUps.reset();
       this.slowTime = 0;
+      this.swarmSettled = false; // no firing until the new formation has flown in
       this.difficulty.startStage();
       this.enemyShots = [];
       this.players.forEach((p) => (p.shots = []));
@@ -279,7 +281,7 @@
         }
         p.x = clamp(p.x, SHIP.margin, this.layout.width - SHIP.margin);
 
-        const canShoot = this.mode === MODE.PLAY || this.mode === MODE.READY;
+        const canShoot = this.swarmSettled && (this.mode === MODE.PLAY || this.mode === MODE.READY);
         if (t.autoFire) {
           p.fireTimer -= dt;
           if (canShoot && p.fireTimer <= 0 && this.hasShotSlot(p)) {
