@@ -11,6 +11,9 @@
 
   const { clamp } = SS.util;
 
+  /** Shown in the settings dialog; keep in step with package.json (tools/build-all.sh checks). */
+  const VERSION = '1.2.0';
+
   /** Token the Fire TV / Android wrapper appends to its WebView user agent. */
   const NATIVE_UA_TOKEN = 'StellarSwarmTV';
 
@@ -109,5 +112,5 @@
     };
   }
 
-  SS.config = { NATIVE_UA_TOKEN, STORAGE_KEYS, detectPlatform, createLayout, createTuning };
+  SS.config = { VERSION, NATIVE_UA_TOKEN, STORAGE_KEYS, detectPlatform, createLayout, createTuning };
 })(window.StellarSwarm = window.StellarSwarm || {});

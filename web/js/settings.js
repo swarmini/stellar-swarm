@@ -79,6 +79,7 @@
       this.vibrationStatus = $('vibration-status');
       this.status = $('tilt-status');
       this.permissionButton = $('tilt-permission');
+      $('app-version').textContent = 'Version ' + SS.config.VERSION;
 
       this.tiltToggle.addEventListener('change', () => {
         settings.set('tilt', this.tiltToggle.checked);
