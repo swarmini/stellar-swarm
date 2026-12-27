@@ -15,7 +15,7 @@
 
   class Settings {
     constructor() {
-      const saved = storage.get(STORAGE_KEYS.settings, {});
+      const saved = asObject(storage.get(STORAGE_KEYS.settings, {}));
       this.values = Object.assign({}, DEFAULTS, migrateLegacy(), saved);
       if ((saved.version || 1) < 2) this.values.tilt = false; // earlier versions had tilt on by default
       if (this.values.version !== SETTINGS_VERSION) {
@@ -34,10 +34,14 @@
     }
   }
 
+  /** A stored value that is not a plain object (corrupted, or written by something else) counts as nothing saved. */
+  function asObject(value) {
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  }
+
   /** Settings saved by the earlier Italian version used different names. */
   function migrateLegacy() {
-    const old = storage.get(STORAGE_KEYS.legacySettings, null);
-    if (!old || typeof old !== 'object') return {};
+    const old = asObject(storage.get(STORAGE_KEYS.legacySettings, null));
     const migrated = {};
     if (typeof old.gyro === 'boolean') migrated.tilt = old.gyro;
     if (typeof old.sens === 'number') migrated.tiltSensitivity = old.sens;

@@ -72,6 +72,7 @@
         orientation && typeof orientation.angle === 'number' ? orientation.angle : window.orientation || 0;
       if (rotation === 90) return this.beta;
       if (rotation === -90 || rotation === 270) return -this.beta;
+      if (rotation === 180) return -this.gamma; // upside-down portrait
       return this.gamma;
     }
 

@@ -144,9 +144,13 @@ tools/
   finish-art.py       shrinks the rendered PNGs and builds macos/icon.icns
   render-readme-art.js  renders the README banner, screenshots and GIF frames
   frames-to-gif.py    assembles the gameplay GIF
-tests/e2e.js          Playwright checks for desktop, phone, tilt and Fire TV
+tests/
+  unit/               unit tests (Node test runner) for every module in web/js
+  unit/helpers/       a minimal fake browser the modules run in
+  e2e.js              Playwright checks for desktop, phone, tilt and Fire TV
 .github/workflows/    pages.yml publishes web/ to GitHub Pages on every push to main;
-                      release.yml attaches the downloads to each published release
+                      release.yml attaches the downloads to each published release;
+                      tests.yml runs the unit tests on every push
 ```
 
 The scripts are plain (non-module) scripts sharing a `StellarSwarm`
@@ -179,12 +183,23 @@ to update an installed copy.
 ### Testing
 
 ```bash
-npm install
-npm test
+npm run test:unit
 ```
 
-runs the Playwright checks against both the source and the bundled file
-(`npm test` expects `tools/build-all.sh` to have run first).
+runs the unit tests with Node 22's built-in test runner: no dependencies to
+install. Each module of `web/js` is loaded into a small fake browser
+(`tests/unit/helpers/browser.js`) and tested on its own. The run prints a
+coverage report and fails if line, branch or function coverage of `web/js`
+drops below 80%.
+
+```bash
+npm install
+npm run test:e2e
+```
+
+runs the Playwright end-to-end checks in a real browser against both the
+source and the bundled file (it expects `tools/build-all.sh` to have run
+first). `npm test` runs both suites.
 
 ### README artwork
 

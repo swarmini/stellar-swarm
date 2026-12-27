@@ -44,9 +44,10 @@
         if (game) game.onResize();
       }
     }
-    const height = Math.min(view.height, (view.width * layout.height) / layout.width);
-    canvas.style.height = Math.floor(height) + 'px';
-    canvas.style.width = Math.floor((height * layout.width) / layout.height) + 'px';
+    // one scale for both sides; the tiny epsilon stops 389.9999 from rounding down to a 1 px gap
+    const scale = Math.min(view.width / layout.width, view.height / layout.height);
+    canvas.style.width = Math.floor(layout.width * scale + 1e-6) + 'px';
+    canvas.style.height = Math.floor(layout.height * scale + 1e-6) + 'px';
   }
 
   /* ---------- fullscreen ---------- */

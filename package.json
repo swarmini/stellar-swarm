@@ -5,7 +5,9 @@
   "description": "An original 80s-style arcade space shooter for browsers, macOS, phones and Fire TV.",
   "scripts": {
     "build": "tools/build-all.sh",
-    "test": "node tests/e2e.js web/index.html && node tests/e2e.js dist/stellar-swarm.html"
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test --experimental-test-coverage --test-coverage-include='web/js/**' --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 tests/unit/*.test.js",
+    "test:e2e": "node tests/e2e.js web/index.html && node tests/e2e.js dist/stellar-swarm.html"
   },
   "devDependencies": {
     "playwright": "^1.40.0"

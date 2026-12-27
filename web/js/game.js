@@ -186,6 +186,8 @@
         this.players = [];
         this.swarm.enemies = [];
         this.enemyShots = [];
+        this.boss = null;
+        this.powerUps.reset();
       }
     }
 
@@ -436,9 +438,14 @@
 
     addScore(player, points) {
       player.score += points;
-      if (player.score >= player.nextExtraLife) {
-        player.lives++;
+      // a big bonus (a late boss) can pass more than one extra-life mark at once
+      let earned = 0;
+      while (player.score >= player.nextExtraLife) {
+        earned++;
         player.nextExtraLife += this.tuning.extraLifeEvery;
+      }
+      if (earned) {
+        player.lives += earned;
         this.sound.play('extraLife');
         this.popups.push({ x: player.x, y: this.layout.height / 2, age: 0, text: 'EXTRA LIFE!', color: '#7dff8a' });
       }
