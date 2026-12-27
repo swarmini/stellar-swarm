@@ -32,7 +32,7 @@ browsers only detect a controller after its first button press.
 Chrome is the most reliable browser for controllers.
 
 PHONES
-BOSSES: every third stage is a boss fight; each boss is stronger than the
+BOSSES: a boss fight follows every third stage; each boss is stronger than the
 last (more health, faster bullets, new attacks).
 
 POWER-UPS: shot-down aliens sometimes drop a capsule; fly into it.

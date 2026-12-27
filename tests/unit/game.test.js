@@ -169,34 +169,52 @@ describe('Game: stages', () => {
     assert.equal(game.banner, 'STAGE 2');
   });
 
-  test('every third stage is a boss fight with no formation', () => {
+  test('a boss fight comes after stages 3, 6, 9...: 1, 2, 3, boss, 4, 5, 6, boss, 7', () => {
+    const { game, step } = makeGame({ players: 1 });
+    const sequence = [];
+    for (let i = 0; i < 9; i++) {
+      sequence.push(game.boss ? 'boss ' + game.boss.number : String(game.stage));
+      // clear the current stage
+      game.setMode('play');
+      game.swarm.enemies = [];
+      if (game.boss) game.boss.state = 'done';
+      step(); // STAGE CLEAR
+      step(Math.round(2.5 / DT)); // next stage starts
+    }
+    assert.deepEqual(sequence, ['1', '2', '3', 'boss 1', '4', '5', '6', 'boss 2', '7']);
+  });
+
+  test('the boss fight is an extra stage with no formation and its own banner', () => {
     const { game, sound } = makeGame({ players: 1 });
+    assert.equal(game.boss, null, 'stage 3 itself is a normal stage');
     game.stage = 3;
     game.startStage();
+    assert.equal(game.boss, null);
+    assert.ok(game.swarm.count > 0);
+    game.startStage(true);
+    assert.equal(game.stage, 3, 'the stage number does not change');
     assert.equal(game.swarm.count, 0);
+    assert.equal(game.banner, 'BOSS STAGE');
     assert.equal(game.boss.name, 'HIVE MOTHER');
     assert.equal(game.boss.maxHp, 36);
     assert.ok(sound.played.includes('bossWarning'));
-    game.stage = 4;
-    game.startStage();
-    assert.equal(game.boss, null);
   });
 
   test('bosses are weaker on phones and tougher in co-op', () => {
     const phone = makeGame({ phone: true, players: 1 });
     phone.game.stage = 3;
-    phone.game.startStage();
+    phone.game.startStage(true);
     assert.equal(phone.game.boss.maxHp, Math.round(36 * 0.8));
     const coop = makeGame({ players: 2 });
     coop.game.stage = 6;
-    coop.game.startStage();
+    coop.game.startStage(true);
     assert.equal(coop.game.boss.maxHp, Math.round(60 * 1.5));
   });
 
   test('a boss stage clears only once the boss has finished exploding', () => {
     const { game, step } = playing();
     game.stage = 3;
-    game.startStage();
+    game.startStage(true);
     game.setMode('play');
     game.boss.state = 'fight';
     game.boss.y = game.layout.bossY;
@@ -612,7 +630,7 @@ describe('Game: losing ships', () => {
   test('solo on a boss stage: also a short READY! before the fight goes on', () => {
     const { game, step } = playing();
     game.stage = 3;
-    game.startStage();
+    game.startStage(true);
     game.setMode('play');
     game.boss.state = 'fight';
     game.boss.y = game.layout.bossY;
@@ -657,7 +675,7 @@ describe('Game: losing ships', () => {
   test('after game over, confirming (after 2 s) goes back to a clean title screen', () => {
     const { game, input, step } = playing();
     game.stage = 3;
-    game.startStage();
+    game.startStage(true);
     game.players[0].lives = 0;
     game.players[0].alive = false;
     game.enemyShots.push({ x: 0, y: 0, vx: 0, vy: 0 });
@@ -738,7 +756,7 @@ describe('Game: power-ups', () => {
   test('BOMB on a boss takes 10% of its health', () => {
     const { game } = playing();
     game.stage = 3;
-    game.startStage();
+    game.startStage(true);
     game.boss.state = 'fight';
     game.collectPowerUp(game.players[0], 'bomb');
     assert.equal(game.boss.hp, 36 - 4);
@@ -750,7 +768,7 @@ describe('Game: boss fights', () => {
     const env = playing(options);
     const { game } = env;
     game.stage = 3;
-    game.startStage();
+    game.startStage(true);
     game.setMode('play');
     game.swarmSettled = true;
     game.boss.state = 'fight';
@@ -762,7 +780,7 @@ describe('Game: boss fights', () => {
     const env = playing();
     const { game, step } = env;
     game.stage = 3;
-    game.startStage();
+    game.startStage(true);
     step(30);
     assert.equal(game.swarmSettled, false);
     step(400);

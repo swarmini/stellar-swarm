@@ -183,7 +183,7 @@ async function renderBanner(page) {
   await desktop.evaluate(() => {
     const { game } = StellarSwarm.app;
     game.stage = 3;
-    game.startStage();
+    game.startStage(true);
     const ship = game.players[0];
     ship.alive = true; // it may have been shot down just before the switch
     ship.invulnerable = 999;

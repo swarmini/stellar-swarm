@@ -204,11 +204,10 @@
       this.sound.play('gameStart');
     }
 
-    startStage() {
-      // every third stage: a boss instead of a formation
-      const bossStage = SS.Boss.isBossStage(this.stage);
-      this.swarm.reset(bossStage);
-      this.boss = bossStage
+    /** @param {boolean} [bossFight] the boss fight that follows every third stage */
+    startStage(bossFight) {
+      this.swarm.reset(!!bossFight);
+      this.boss = bossFight
         ? new SS.Boss(this.layout, SS.Boss.numberForStage(this.stage), this.tuning.bossHp * (this.twoPlayer ? 1.5 : 1))
         : null;
       this.powerUps.reset();
@@ -219,7 +218,7 @@
       this.players.forEach((p) => (p.shots = []));
       this.setMode(MODE.READY);
       this.launchTimer = 3;
-      this.banner = 'STAGE ' + this.stage;
+      this.banner = this.boss ? 'BOSS STAGE' : 'STAGE ' + this.stage;
       if (this.boss) this.sound.play('bossWarning');
     }
 
@@ -254,8 +253,12 @@
           this.sound.play('stageClear');
         }
       } else if (this.mode === MODE.CLEAR && this.modeTime > TIMING.clear) {
-        this.stage++;
-        this.startStage();
+        if (!this.boss && SS.Boss.isBossStage(this.stage)) {
+          this.startStage(true); // stage 3, 6, 9... cleared: the boss comes next
+        } else {
+          this.stage++;
+          this.startStage();
+        }
       }
     }
 

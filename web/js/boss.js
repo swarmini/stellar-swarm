@@ -2,7 +2,8 @@
 /**
  * Stellar Swarm — boss stages.
  *
- * Every third stage is a boss fight instead of a formation. Each boss is
+ * After every third stage (3, 6, 9...) comes a boss fight, an extra stage
+ * with no formation. Each boss is
  * stronger than the last: more health, faster bullets, shorter pauses and
  * more attack patterns. Below half health a boss is "enraged": it moves and
  * attacks faster. Four boss designs cycle, then return as MK II, MK III...
@@ -202,9 +203,9 @@
 
   Boss.RULES = RULES;
   Boss.DESIGNS = DESIGNS;
-  /** Every third stage is a boss stage. */
+  /** A boss fight follows every third stage. */
   Boss.isBossStage = (stage) => stage % 3 === 0;
-  /** Which boss a boss stage brings: stage 3 → 1, stage 6 → 2... */
+  /** Which boss follows a stage: after stage 3 → 1, after stage 6 → 2... */
   Boss.numberForStage = (stage) => Math.floor(stage / 3);
 
   SS.Boss = Boss;

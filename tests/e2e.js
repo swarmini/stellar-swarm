@@ -507,7 +507,7 @@ async function screenshot(tab, name) {
     await older.close();
   });
 
-  await check('every third stage is a boss: it takes hits, attacks, summons, and clears the stage', async () => {
+  await check('a boss fight follows every third stage: it takes hits, attacks, summons, then stage 4 starts', async () => {
     const tab = await open(browser, { viewport: { width: 1920, height: 1080 } });
     pages.push(tab);
     const r = await tab.evaluate(() => {
@@ -516,7 +516,7 @@ async function screenshot(tab, name) {
       const plan = [1, 2, 3, 4, 5, 6, 9].map((stage) => (B.isBossStage(stage) ? B.numberForStage(stage) : 0));
       game.startGame(1);
       game.stage = 3;
-      game.startStage();
+      game.startStage(true);
       return { plan, boss: !!game.boss, formation: game.swarm.count, name: game.boss.name, hp: game.boss.maxHp };
     });
     assert.deepStrictEqual(r.plan, [0, 0, 1, 0, 0, 2, 3]);

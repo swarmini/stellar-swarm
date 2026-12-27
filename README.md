@@ -32,7 +32,7 @@ triple. Clear the swarm to reach the next, faster stage.
 
 - 🎮 **Play anywhere.** Keyboard, game controllers, touch, tilt and the Fire TV remote.
 - 👾 **Two-player co-op** on computers and Fire TV, each with their own ship, score and lives.
-- 👹 **Boss fights** every third stage: four original bosses that come back stronger (MK II, MK III…),
+- 👹 **Boss fights** after every third stage (3, 6, 9…): four original bosses that come back stronger (MK II, MK III…),
   with more health, faster bullets and new attacks each time.
 - 💥 **Seven power-ups** drop from shot-down aliens on every platform: rapid fire, twin shots,
   shield, piercing laser, bomb, slow motion and extra ships.

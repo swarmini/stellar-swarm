@@ -35,7 +35,7 @@ function fightingBoss(number, hpFactor) {
 }
 
 describe('Boss schedule', () => {
-  test('every third stage is a boss stage, bringing boss 1, 2, 3...', () => {
+  test('a boss follows every third stage, bringing boss 1, 2, 3...', () => {
     const stages = [1, 2, 3, 4, 5, 6, 7, 9, 12];
     assert.deepEqual(stages.filter(Boss.isBossStage), [3, 6, 9, 12]);
     assert.deepEqual([3, 6, 9, 12].map(Boss.numberForStage), [1, 2, 3, 4]);

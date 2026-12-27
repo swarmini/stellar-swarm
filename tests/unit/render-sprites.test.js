@@ -228,12 +228,12 @@ describe('Renderer', () => {
     const { game, texts, draw, SS } = scene();
     game.startGame(1);
     game.stage = 3;
-    game.startStage();
+    game.startStage(true);
     game.time = 0.4; // blink(3): floor(1.2) is odd, so WARNING! is shown
     const intro = texts();
     assert.ok(intro.includes('WARNING!'));
     assert.ok(intro.includes('HIVE MOTHER'));
-    assert.ok(intro.includes('STAGE 3'));
+    assert.ok(intro.includes('BOSS STAGE'));
 
     game.setMode(SS.MODE.PLAY);
     game.banner = '';
