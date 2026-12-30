@@ -2,14 +2,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.stellarswarm">
     <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="23" />
+    <!-- minSdk 21: Fire OS 5 and later. targetSdk 35: Android 15 rules apply (Play and recent devices expect it). -->
+    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="35" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <application android:label="Stellar Swarm" android:icon="@drawable/icon"
         android:banner="@drawable/banner" android:isGame="true" android:allowBackup="false"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+        <!-- exported: required from Android 12 for an activity with a launcher intent filter -->
         <activity android:name=".MainActivity" android:screenOrientation="landscape"
+            android:exported="true"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode|smallestScreenSize">
             <intent-filter>

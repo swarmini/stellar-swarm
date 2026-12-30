@@ -4,6 +4,12 @@
 #
 # Requires (Debian/Ubuntu): aapt dalvik-exchange zipalign apksigner android-sdk-platform-23, JDK 11+.
 #
+# The app targets Android 15 (targetSdkVersion 35 in AndroidManifest.xml) but
+# compiles against the API 23 platform, the newest Debian packages: it calls
+# no API added after Android 6, so the older android.jar is enough. Android 11+
+# needs resources.arsc stored uncompressed and aligned (aapt stores it,
+# zipalign aligns it) and a v2+ signature (apksigner adds v1, v2 and v3).
+#
 # Signing: set KEYSTORE, KEYSTORE_PASS and KEY_ALIAS, or a local debug key is
 # created in android/debug.keystore on first run (never commit keystores).
 #
