@@ -1,6 +1,6 @@
 {
   "name": "stellar-swarm",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "private": true,
   "description": "An original 80s-style arcade space shooter for browsers, macOS, phones and Fire TV.",
   "scripts": {
