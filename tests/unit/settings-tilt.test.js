@@ -38,24 +38,6 @@ describe('Settings', () => {
     assert.equal(saved().version, 2);
   });
 
-  test('the Italian version settings are migrated (and tilt still starts off)', () => {
-    const legacy = JSON.stringify({ gyro: true, sens: 1.7, audio: false });
-    const { SS } = setup({ storage: { 'sciame-set': legacy } });
-    const s = new SS.Settings();
-    assert.equal(s.get('tiltSensitivity'), 1.7);
-    assert.equal(s.get('audio'), false);
-    assert.equal(s.get('tilt'), false);
-  });
-
-  test('legacy settings with unexpected values are ignored', () => {
-    const { SS } = setup({ storage: { 'sciame-set': JSON.stringify({ gyro: 'yes', sens: 'high', audio: 1 }) } });
-    const s = new SS.Settings();
-    assert.equal(s.get('tiltSensitivity'), 1);
-    assert.equal(s.get('audio'), true);
-    const other = setup({ storage: { 'sciame-set': '"text"' } });
-    assert.equal(new other.SS.Settings().get('audio'), true);
-  });
-
   test('corrupted saved settings fall back to the defaults instead of breaking the game', () => {
     for (const raw of ['null', '"text"', '42', '[1,2]']) {
       const { SS } = setup({ storage: { [KEY]: raw } });

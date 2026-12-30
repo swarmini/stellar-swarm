@@ -65,11 +65,11 @@ describe('Input: keyboard', () => {
     key('keydown', 'KeyA');
     key('keydown', 'Space');
     key('keydown', 'KeyZ');
-    assert.deepEqual(input.playerControls(0, false), { left: true, right: false, fire: 2 });
+    assert.deepEqual((input.setPlayerCount(1), input.playerControls(0)), { left: true, right: false, fire: 2 });
     input.endFrame();
     key('keyup', 'KeyA');
     key('keydown', 'ArrowRight');
-    assert.deepEqual(input.playerControls(0, false), { left: false, right: true, fire: 0 });
+    assert.deepEqual((input.setPlayerCount(1), input.playerControls(0)), { left: false, right: true, fire: 0 });
   });
 
   test('two players share the keyboard: A/D/W for player 1, arrows for player 2', () => {
@@ -79,8 +79,8 @@ describe('Input: keyboard', () => {
     key('keydown', 'ArrowLeft');
     key('keydown', 'ArrowUp');
     key('keydown', 'ArrowUp');
-    assert.deepEqual(input.playerControls(0, true), { left: false, right: true, fire: 1 });
-    assert.deepEqual(input.playerControls(1, true), { left: true, right: false, fire: 1 });
+    assert.deepEqual((input.setPlayerCount(2), input.playerControls(0)), { left: false, right: true, fire: 1 });
+    assert.deepEqual((input.setPlayerCount(2), input.playerControls(1)), { left: true, right: false, fire: 1 });
   });
 
   test('menu, confirm and pause keys', () => {
@@ -102,18 +102,18 @@ describe('Input: gamepads', () => {
     const { input, gamepads } = create();
     gamepads.push(pad(0, [0], [-0.8, 0]));
     input.beginFrame();
-    assert.deepEqual(input.playerControls(0, false), { left: true, right: false, fire: 1 });
+    assert.deepEqual((input.setPlayerCount(1), input.playerControls(0)), { left: true, right: false, fire: 1 });
     input.endFrame();
     input.beginFrame();
-    assert.equal(input.playerControls(0, false).fire, 0, 'still held: no new press');
-    assert.equal(input.playerControls(0, false).left, true);
+    assert.equal((input.setPlayerCount(1), input.playerControls(0)).fire, 0, 'still held: no new press');
+    assert.equal((input.setPlayerCount(1), input.playerControls(0)).left, true);
     gamepads[0] = pad(0, [], [0, 0]);
     input.endFrame();
     input.beginFrame();
     gamepads[0] = pad(0, [5]); // right shoulder fires too
     input.endFrame();
     input.beginFrame();
-    assert.equal(input.playerControls(0, false).fire, 1);
+    assert.equal((input.setPlayerCount(1), input.playerControls(0)).fire, 1);
   });
 
   test('the D-pad, the stick dead zone and analogue triggers', () => {
@@ -157,9 +157,9 @@ describe('Input: gamepads', () => {
     input.onPadCountChange = (n) => counts.push(n);
     gamepads.push(null, pad(3, [], [-1, 0]), pad(5, [0]));
     input.beginFrame();
-    assert.deepEqual(input.playerControls(0, true), { left: true, right: false, fire: 0 });
-    assert.deepEqual(input.playerControls(1, true), { left: false, right: false, fire: 1 });
-    assert.equal(input.playerControls(0, false).fire, 1, 'in solo both controllers drive player 1');
+    assert.deepEqual((input.setPlayerCount(2), input.playerControls(0)), { left: true, right: false, fire: 0 });
+    assert.deepEqual((input.setPlayerCount(2), input.playerControls(1)), { left: false, right: false, fire: 1 });
+    assert.equal((input.setPlayerCount(1), input.playerControls(0)).fire, 1, 'in solo both controllers drive player 1');
     assert.deepEqual(counts, [2]);
     input.endFrame();
     input.beginFrame();
@@ -214,9 +214,9 @@ describe('Input: Fire TV bridge', () => {
     input.nativeKey('fire', true, 0); // key repeat while held
     input.nativeKey('left', true, 1);
     assert.equal(input.devicePresses(0, 'fire'), 1);
-    assert.equal(input.playerControls(1, true).left, true);
+    assert.equal((input.setPlayerCount(2), input.playerControls(1)).left, true);
     input.nativeKey('left', false, 1);
-    assert.equal(input.playerControls(1, true).left, false);
+    assert.equal((input.setPlayerCount(2), input.playerControls(1)).left, false);
     assert.equal(activity(), 4);
   });
 
@@ -238,8 +238,8 @@ describe('Input: touch', () => {
     assert.equal(input.pressCount(['touch:tap']), 2);
     assert.equal(input.tapped, true);
     assert.equal(input.confirmPressed, true);
-    assert.equal(input.playerControls(0, false).fire, 2);
-    assert.equal(input.playerControls(1, true).fire, 0);
+    assert.equal((input.setPlayerCount(1), input.playerControls(0)).fire, 2);
+    assert.equal((input.setPlayerCount(2), input.playerControls(1)).fire, 0);
     assert.equal(activity(), 2);
   });
 

@@ -17,6 +17,7 @@ const JS_DIR = path.join(__dirname, '..', '..', '..', 'web', 'js');
 /** Load order used by web/index.html. */
 const MODULES = [
   'util',
+  'balance',
   'config',
   'sprites',
   'audio',
@@ -25,6 +26,8 @@ const MODULES = [
   'settings',
   'swarm',
   'powerups',
+  'player',
+  'effects',
   'haptics',
   'difficulty',
   'boss',
@@ -465,6 +468,8 @@ function fakeInput() {
     tapped: false,
     menuMoved: false,
     pads: [null, null],
+    playerCount: 1,
+    setPlayerCount: (count) => (input.playerCount = count),
     wasPressed: (code) => input.presses.has(code),
     consumeDrag() {
       const dx = input.drag;

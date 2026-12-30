@@ -10,9 +10,9 @@
 const { chromium, devices } = require('playwright');
 const path = require('path');
 const assert = require('assert');
+const { pageUrl, openGame } = require('../tools/lib/game-page');
 
-const page = process.argv[2] || 'web/index.html';
-const url = 'file://' + path.resolve(__dirname, '..', page);
+const url = pageUrl(process.argv[2] || 'web/index.html');
 const shotsDir = process.env.SCREENSHOTS;
 
 const results = [];
@@ -26,12 +26,7 @@ async function check(name, fn) {
 }
 
 async function open(browser, contextOptions, hash) {
-  const context = await browser.newContext(contextOptions);
-  const tab = await context.newPage();
-  tab.errors = [];
-  tab.on('pageerror', (e) => tab.errors.push(e.message));
-  tab.on('console', (m) => m.type() === 'error' && tab.errors.push(m.text()));
-  await tab.goto(url + (hash || ''));
+  const tab = await openGame(browser, { url, hash, context: contextOptions });
   await tab.waitForTimeout(400);
   // count every shot actually fired
   await tab.evaluate(() => {
@@ -205,12 +200,11 @@ async function screenshot(tab, name) {
     assert.deepStrictEqual(r.levels, [1, 1], 'losing a ship costs one level of each upgrade');
   });
 
-  await check('desktop: no auto-fire or adaptive difficulty, but power-ups', async () => {
+  await check('desktop: no auto-fire or adaptive difficulty', async () => {
     const tab = await open(browser, { viewport: { width: 1920, height: 1080 } });
     pages.push(tab);
     const t = await tab.evaluate(() => StellarSwarm.app.tuning);
     assert.strictEqual(t.autoFire, false);
-    assert.strictEqual(t.powerUps, true);
     assert.strictEqual(t.adaptiveDifficulty, false);
     await tab.keyboard.press('Enter');
     await tab.waitForTimeout(3000);
@@ -474,12 +468,13 @@ async function screenshot(tab, name) {
     }
   });
 
-  await check('legacy settings and high score are migrated', async () => {
+  await check('saved high score and settings are restored; old settings are brought up to date', async () => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     await context.addInitScript(() => {
-      if (!localStorage.getItem('stellar-swarm.settings')) {
-        localStorage.setItem('sciame-hi', '12340');
-        localStorage.setItem('sciame-set', JSON.stringify({ gyro: false, sens: 1.5, audio: false }));
+      if (!sessionStorage.getItem('seeded')) {
+        sessionStorage.setItem('seeded', '1');
+        localStorage.setItem('stellar-swarm.high-score', '12340');
+        localStorage.setItem('stellar-swarm.settings', JSON.stringify({ tilt: false, tiltSensitivity: 1.5, audio: false, version: 2 }));
       }
     });
     const tab = await context.newPage();

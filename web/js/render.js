@@ -30,6 +30,26 @@
     flame: '#ffa630',
   };
 
+  const FLASH_OPACITY = 0.6;
+
+  /** The title screen is laid out for a playfield this tall, then scaled. */
+  const TITLE_DESIGN_HEIGHT = 288;
+  const TITLE_ROWS = {
+    highScore: 6,
+    logo: 36,
+    scoreTable: 88,
+    scoreRows: 104,
+    scoreRowGap: 17,
+    powerUps: 172,
+    capsules: 190,
+    menu: 208,
+    menuGap: 16,
+    controls: 226,
+    controlsGap: 10,
+    start: 246,
+    extraLife: 264,
+  };
+
   const SCORE_TABLE = [
     ['queen', 'QUEEN    40  100+'],
     ['wasp', 'WASP     25   60'],
@@ -42,13 +62,13 @@
      * @param {HTMLCanvasElement} canvas
      * @param {object} layout
      * @param {object} sprites from SS.sprites.buildSprites()
-     * @param {{touch: boolean}} platform
+     * @param {object} prompts from SS.config.createPrompts()
      */
-    constructor(canvas, layout, sprites, platform) {
+    constructor(canvas, layout, sprites, prompts) {
       this.ctx = canvas.getContext('2d');
       this.layout = layout;
       this.sprites = sprites;
-      this.platform = platform;
+      this.prompts = prompts;
     }
 
     draw(game) {
@@ -105,7 +125,7 @@
 
     drawStars(game) {
       this.time = game.time;
-      game.stars.forEach((star) => {
+      game.effects.stars.forEach((star) => {
         if (Math.sin(game.time * 3 + star.twinkle) > -0.3) {
           this.ctx.fillStyle = star.color;
           this.ctx.fillRect(star.x | 0, star.y | 0, 1, 1);
@@ -203,7 +223,8 @@
       ctx.save();
       ctx.font = (radius >= 6 ? 6 : 5) + 'px ' + FONT;
       ctx.textBaseline = 'middle';
-      this.text(info.letter, Math.round(x) + 0.5, Math.round(y) + 0.5, type === 'life' ? COLORS.label : COLORS.capsuleInk, 'center');
+      const ink = type === 'life' ? COLORS.label : COLORS.capsuleInk;
+      this.text(info.letter, Math.round(x) + 0.5, Math.round(y) + 0.5, ink, 'center');
       ctx.restore();
     }
 
@@ -227,14 +248,15 @@
 
     drawEffects(game) {
       const ctx = this.ctx;
-      game.particles.forEach((p) => {
+      const { particles, popups } = game.effects;
+      particles.forEach((p) => {
         ctx.globalAlpha = Math.max(0, 1 - p.age / p.life);
         ctx.fillStyle = p.color;
         ctx.fillRect(p.x | 0, p.y | 0, 1, 1);
       });
       ctx.globalAlpha = 1;
-      game.popups.forEach((p) => {
-        if (p.age < 1.2) this.text(p.text, p.x, p.y - 4, p.color, 'center');
+      popups.forEach((p) => {
+        if (p.age < SS.Effects.POPUP.visible) this.text(p.text, p.x, p.y - 4, p.color, 'center');
       });
     }
 
@@ -248,12 +270,11 @@
 
       this.drawPowerUpStatus(game);
       this.drawBossBar(game);
-      const reserveShown = (p) => Math.min(p.reserve, 5);
-      if (p1) for (let i = 0; i < reserveShown(p1); i++) this.ctx.drawImage(this.sprites.ships[0], 6 + i * 17, L.height - 14);
+      if (p1) this.drawReserve(p1, 6, 17);
       if (p2) {
         this.text('2UP', L.width - 10, 4, COLORS.green, 'right');
         this.text(padScore(p2.score), L.width - 10, 14, COLORS.text, 'right');
-        for (let i = 0; i < reserveShown(p2); i++) this.ctx.drawImage(this.sprites.ships[1], L.width - 21 - i * 17, L.height - 14);
+        this.drawReserve(p2, L.width - 21, -17);
       }
 
       // stage number: bottom right in solo, centred in co-op (player 2 reserve is on the right)
@@ -265,6 +286,12 @@
         if (p2) this.text('SOUND OFF', L.width / 2, 24, COLORS.muted, 'center');
         else this.text('SOUND OFF', L.width - 6, 4, COLORS.muted, 'right');
       }
+    }
+
+    /** Up to five reserve ships in a row from x, `step` apart (negative: leftwards). */
+    drawReserve(player, x, step) {
+      const count = Math.min(player.reserve, 5);
+      for (let i = 0; i < count; i++) this.ctx.drawImage(this.sprites.ships[player.index], x + i * step, this.layout.height - 14);
     }
 
     /** Active power-ups of each player, just above their reserve ships. */
@@ -300,8 +327,9 @@
         this.ctx.fillStyle = 'rgba(120,100,255,0.08)';
         this.ctx.fillRect(0, 0, L.width, L.height);
       }
-      if (game.flash > 0) {
-        this.ctx.fillStyle = 'rgba(255,255,255,' + (game.flash / 0.35) * 0.6 + ')';
+      const flash = game.effects.flashStrength;
+      if (flash > 0) {
+        this.ctx.fillStyle = 'rgba(255,255,255,' + flash * FLASH_OPACITY + ')';
         this.ctx.fillRect(0, 0, L.width, L.height);
       }
       const cx = L.width / 2;
@@ -316,61 +344,79 @@
       }
       if (game.mode === MODE.OVER) {
         this.text('GAME OVER', cx, cy, COLORS.label, 'center');
-        if (game.modeTime > 2 && this.blink(2)) this.text(this.platform.touch ? 'TAP TO CONTINUE' : 'PRESS ENTER', cx, cy + 16, COLORS.text, 'center');
+        if (game.modeTime > 2 && this.blink(2)) this.text(this.prompts.continue, cx, cy + 16, COLORS.text, 'center');
       }
       if (game.paused) {
         this.ctx.fillStyle = 'rgba(0,0,0,0.6)';
         this.ctx.fillRect(0, cy - 14, L.width, 36);
         this.text('PAUSED', cx, cy - 6, COLORS.gold, 'center');
-        this.text(this.platform.touch ? 'TAP TO RESUME' : 'P / START TO RESUME', cx, cy + 8, COLORS.muted, 'center');
+        this.text(this.prompts.resume, cx, cy + 8, COLORS.muted, 'center');
       }
     }
 
     drawTitle(game) {
       const L = this.layout;
       const cx = L.width / 2;
-      const k = L.height / 288; // title layout is designed for a 288-high playfield
-      const left = cx - 72;
-      const frame = Math.floor(game.time * 2.5) % 2;
+      const narrow = L.width < 300;
+      const scale = L.height / TITLE_DESIGN_HEIGHT;
+      const row = (name, offset = 0) => (TITLE_ROWS[name] + offset) * scale;
 
-      this.text('HIGH SCORE ' + padScore(game.highScore), cx, 6 * k, COLORS.label, 'center');
+      this.text('HIGH SCORE ' + padScore(game.highScore), cx, row('highScore'), COLORS.label, 'center');
+      this.drawLogo(cx, row('logo') + Math.sin(game.time * 2) * 2);
+      this.drawScoreTable(game, cx, row);
 
+      const powerUpHint = narrow ? 'CATCH POWER-UPS' : 'ESCORTS FIRST: QUEEN x2 x3   CATCH POWER-UPS';
+      this.text(powerUpHint, cx, row('powerUps'), narrow ? COLORS.muted : COLORS.gold, 'center');
+      const types = Object.keys(SS.POWER_UP_TYPES);
+      types.forEach((type, i) => this.drawCapsule(type, cx + (i - (types.length - 1) / 2) * 20, row('capsules')));
+
+      if (game.tuning.twoPlayerAllowed) this.drawPlayerMenu(game, cx, row);
+      else this.drawControlsHint(game, cx, row);
+
+      if (this.blink(2)) this.text(this.prompts.start, cx, row('start'), COLORS.text, 'center');
+      const extraLife = narrow ? 'EXTRA LIFE 5000 PTS' : 'EXTRA LIFE AT 5000 POINTS';
+      this.text(extraLife, cx, row('extraLife'), COLORS.green, 'center');
+    }
+
+    drawLogo(cx, y) {
       this.ctx.save();
       this.ctx.font = '16px ' + FONT;
-      const y = 36 * k + Math.sin(game.time * 2) * 2;
-      this.text('STELLAR', cx + 1, y + 1, COLORS.shadow, 'center');
-      this.text('STELLAR', cx, y, COLORS.gold, 'center');
-      this.text('SWARM', cx + 1, y + 21, COLORS.shadow, 'center');
-      this.text('SWARM', cx, y + 20, COLORS.ember, 'center');
-      this.ctx.restore();
-
-      this.text('SCORE TABLE', cx, 88 * k, COLORS.cyan, 'center');
-      SCORE_TABLE.forEach(([type, line], i) => {
-        this.sprite(this.sprites.enemies[type][frame], left, (108 + i * 17) * k);
-        this.text(line, left + 16, (104 + i * 17) * k, '#e8e4ff');
+      [['STELLAR', 0, COLORS.gold], ['SWARM', 20, COLORS.ember]].forEach(([word, dy, color]) => {
+        this.text(word, cx + 1, y + dy + 1, COLORS.shadow, 'center');
+        this.text(word, cx, y + dy, color, 'center');
       });
-      // power-up legend: one capsule of each type
-      this.text(L.width < 300 ? 'CATCH POWER-UPS' : 'ESCORTS FIRST: QUEEN x2 x3   CATCH POWER-UPS', cx, 172 * k, L.width < 300 ? COLORS.muted : COLORS.gold, 'center');
-      const types = Object.keys(SS.POWER_UP_TYPES);
-      types.forEach((type, i) => this.drawCapsule(type, cx + (i - (types.length - 1) / 2) * 20, 190 * k));
+      this.ctx.restore();
+    }
 
-      if (game.tuning.twoPlayerAllowed) {
-        ['1 PLAYER', '2 PLAYERS'].forEach((label, i) => {
-          const rowY = (208 + i * 16) * k;
-          const selected = game.menuIndex === i;
-          this.text(label, cx + 6, rowY, selected ? COLORS.text : COLORS.dim, 'center');
-          if (selected) this.sprite(this.sprites.ships[i], cx - 46, rowY + 3);
-        });
-      } else {
-        this.sprite(this.sprites.ships[0], cx, 212 * k);
-        if (this.platform.touch) {
-          this.text(game.settings.get('tilt') ? 'TILT OR DRAG TO MOVE' : 'DRAG TO MOVE', cx, 226 * k, COLORS.cyan, 'center');
-          this.text(game.tuning.autoFire ? 'AUTO-FIRE IS ON' : 'TAP TO FIRE', cx, 236 * k, COLORS.cyan, 'center');
-        }
-      }
+    drawScoreTable(game, cx, row) {
+      const left = cx - 72;
+      const frame = Math.floor(game.time * 2.5) % 2;
+      this.text('SCORE TABLE', cx, row('scoreTable'), COLORS.cyan, 'center');
+      SCORE_TABLE.forEach(([type, line], i) => {
+        const offset = i * TITLE_ROWS.scoreRowGap;
+        // sprites are drawn centred, text from its top: the sprite sits 4 lower to line up
+        this.sprite(this.sprites.enemies[type][frame], left, row('scoreRows', offset + 4));
+        this.text(line, left + 16, row('scoreRows', offset), '#e8e4ff');
+      });
+    }
 
-      if (this.blink(2)) this.text(this.platform.touch ? 'TAP TO START' : 'PRESS ENTER OR START', cx, 246 * k, COLORS.text, 'center');
-      this.text(L.width < 300 ? 'EXTRA LIFE 5000 PTS' : 'EXTRA LIFE AT 5000 POINTS', cx, 264 * k, COLORS.green, 'center');
+    drawPlayerMenu(game, cx, row) {
+      ['1 PLAYER', '2 PLAYERS'].forEach((label, i) => {
+        const y = row('menu', i * TITLE_ROWS.menuGap);
+        const selected = game.menuIndex === i;
+        this.text(label, cx + 6, y, selected ? COLORS.text : COLORS.dim, 'center');
+        if (selected) this.sprite(this.sprites.ships[i], cx - 46, y + 3);
+      });
+    }
+
+    /** One-player platforms show the ship and, on touch screens, how to play. */
+    drawControlsHint(game, cx, row) {
+      this.sprite(this.sprites.ships[0], cx, row('menu', 4));
+      const { move, fire } = this.prompts;
+      if (!move) return;
+      this.text(game.settings.get('tilt') ? move.tilt : move.drag, cx, row('controls'), COLORS.cyan, 'center');
+      const fireText = game.tuning.autoFire ? fire.auto : fire.tap;
+      this.text(fireText, cx, row('controls', TITLE_ROWS.controlsGap), COLORS.cyan, 'center');
     }
   }
 

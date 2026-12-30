@@ -16,36 +16,26 @@
 (function (SS) {
   'use strict';
 
+  const RULES = SS.BALANCE.powerUps;
+  const WEIGHT = RULES.weights;
+
   const TYPES = {
-    rapid: { letter: 'R', label: 'RAPID!', color: '#ffa630', weight: 3 },
-    twin: { letter: 'T', label: 'TWIN!', color: '#7dff8a', weight: 2 },
-    shield: { letter: 'S', label: 'SHIELD!', color: '#39d5ff', weight: 2 },
-    laser: { letter: 'L', label: 'LASER!', color: '#ff5bd6', weight: 2 },
-    bomb: { letter: 'B', label: 'BOMB!', color: '#ff3b5c', weight: 1.5 },
-    slow: { letter: 'Z', label: 'SLOW-MO!', color: '#b9a6ff', weight: 1.5 },
-    life: { letter: '+', label: '1UP!', color: '#ffffff', weight: 0.5 },
+    rapid: { letter: 'R', label: 'RAPID!', color: '#ffa630', weight: WEIGHT.rapid },
+    twin: { letter: 'T', label: 'TWIN!', color: '#7dff8a', weight: WEIGHT.twin },
+    shield: { letter: 'S', label: 'SHIELD!', color: '#39d5ff', weight: WEIGHT.shield },
+    laser: { letter: 'L', label: 'LASER!', color: '#ff5bd6', weight: WEIGHT.laser },
+    bomb: { letter: 'B', label: 'BOMB!', color: '#ff3b5c', weight: WEIGHT.bomb },
+    slow: { letter: 'Z', label: 'SLOW-MO!', color: '#b9a6ff', weight: WEIGHT.slow },
+    life: { letter: '+', label: '1UP!', color: '#ffffff', weight: WEIGHT.life },
   };
 
-  const LIMITS = { rapid: 5, twin: 2, lives: 5 };
-  const DURATION = { laser: 10, slow: 7 };
-  /** How much the swarm and its shots are slowed down by SLOW. */
-  const SLOW_FACTOR = 0.45;
-
-  const DROP = {
-    chance: { firefly: 0.03, blueFirefly: 0.04, wasp: 0.06, queen: 0.2 },
-    fallSpeed: 62,
-    sway: 10,
-    catchX: 10,
-    catchY: 10,
-  };
-
-  /** Auto-fire interval in seconds for each RAPID level (0 = starting ship). */
-  const FIRE_INTERVALS = [0.6, 0.47, 0.37, 0.29, 0.22, 0.16];
+  /** How capsules move and are caught. */
+  const CAPSULE = { sway: 10, catchX: 10, catchY: 10 };
 
   class PowerUps {
     /**
      * @param {object} layout
-     * @param {number} dropRate multiplier for DROP.chance (fewer enemies per stage → higher rate)
+     * @param {number} dropRate multiplier for SS.BALANCE.powerUps.dropChance (fewer enemies per stage → higher rate)
      */
     constructor(layout, dropRate) {
       this.layout = layout;
@@ -63,20 +53,20 @@
      */
     maybeDrop(enemy, player, maxOnScreen) {
       if (this.capsules.length >= maxOnScreen) return;
-      if (Math.random() >= (DROP.chance[enemy.type] || 0) * this.dropRate) return;
+      if (!SS.util.random.chance((RULES.dropChance[enemy.type] || 0) * this.dropRate)) return;
       this.capsules.push({ type: PowerUps.pickType(player), x: enemy.x, y: enemy.y, age: 0 });
     }
 
     /** Weighted random type, skipping upgrades the player already has at the maximum. */
     static pickType(player) {
       const options = Object.keys(TYPES).filter((type) => {
-        if (type === 'rapid') return player.rapid < LIMITS.rapid;
-        if (type === 'twin') return player.twin < LIMITS.twin;
+        if (type === 'rapid') return player.rapid < RULES.maxRapid;
+        if (type === 'twin') return player.twin < RULES.maxTwin;
         if (type === 'shield') return !player.shield;
-        if (type === 'life') return player.lives < LIMITS.lives;
+        if (type === 'life') return player.lives < RULES.lifeCapsuleBelow;
         return true;
       });
-      let roll = Math.random() * options.reduce((sum, type) => sum + TYPES[type].weight, 0);
+      let roll = SS.util.random.between(0, options.reduce((sum, type) => sum + TYPES[type].weight, 0));
       for (const type of options) {
         roll -= TYPES[type].weight;
         if (roll < 0) return type;
@@ -91,10 +81,10 @@
     update(dt, players, onCatch) {
       this.capsules = this.capsules.filter((capsule) => {
         capsule.age += dt;
-        capsule.y += DROP.fallSpeed * dt;
-        capsule.x += Math.sin(capsule.age * 3) * DROP.sway * dt;
+        capsule.y += RULES.fallSpeed * dt;
+        capsule.x += Math.sin(capsule.age * 3) * CAPSULE.sway * dt;
         const catcher = players.find(
-          (p) => p.alive && Math.abs(p.x - capsule.x) < DROP.catchX && Math.abs(p.y - capsule.y) < DROP.catchY
+          (p) => p.alive && Math.abs(p.x - capsule.x) < CAPSULE.catchX && Math.abs(p.y - capsule.y) < CAPSULE.catchY
         );
         if (catcher) {
           onCatch(catcher, capsule.type);
@@ -106,20 +96,20 @@
 
     /** Effects that belong to the ship. BOMB and SLOW act on the game and are handled there. */
     static apply(player, type) {
-      if (type === 'rapid') player.rapid = Math.min(LIMITS.rapid, player.rapid + 1);
-      else if (type === 'twin') player.twin = Math.min(LIMITS.twin, player.twin + 1);
+      if (type === 'rapid') player.rapid = Math.min(RULES.maxRapid, player.rapid + 1);
+      else if (type === 'twin') player.twin = Math.min(RULES.maxTwin, player.twin + 1);
       else if (type === 'shield') player.shield = true;
-      else if (type === 'laser') player.laserTime = DURATION.laser;
-      else if (type === 'life') player.lives = Math.min(LIMITS.lives + 1, player.lives + 1);
+      else if (type === 'laser') player.laserTime = RULES.laserTime;
+      else if (type === 'life') player.lives = Math.min(RULES.lifeCapsuleBelow + 1, player.lives + 1);
     }
 
     static fireInterval(player) {
-      return FIRE_INTERVALS[Math.min(player.rapid, FIRE_INTERVALS.length - 1)];
+      return RULES.fireIntervals[Math.min(player.rapid, RULES.fireIntervals.length - 1)];
     }
 
     /** RAPID also makes shots a little faster. */
     static shotSpeedFactor(player) {
-      return 1 + player.rapid * 0.08;
+      return 1 + player.rapid * RULES.shotSpeedPerRapid;
     }
 
     /** Shots fired in one volley, by TWIN level: {dx, vx} offsets from the ship. */
@@ -139,6 +129,4 @@
 
   SS.POWER_UP_TYPES = TYPES;
   SS.PowerUps = PowerUps;
-  PowerUps.DURATION = DURATION;
-  PowerUps.SLOW_FACTOR = SLOW_FACTOR;
 })(window.StellarSwarm = window.StellarSwarm || {});

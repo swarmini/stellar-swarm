@@ -116,8 +116,9 @@ above your reserve ships.
 web/                  the game (open web/index.html directly, no build step)
   index.html          markup: canvas, touch buttons, settings dialog, help panel
   css/style.css
-  js/util.js          clamp, score formatting, safe localStorage
-  js/config.js        platform detection, playfield layout, gameplay tuning
+  js/util.js          clamp, score formatting, seedable random, safe localStorage
+  js/balance.js       every gameplay number: speeds, points, waves, bosses, power-ups
+  js/config.js        platform detection, playfield layout, tuning for the platform
   js/sprites.js       pixel art as character rows, rasterized at startup
   js/audio.js         Web Audio sound effects (no audio files)
   js/tilt.js          device-orientation steering and iOS permission
@@ -125,6 +126,8 @@ web/                  the game (open web/index.html directly, no build step)
   js/settings.js      persisted settings and the settings dialog
   js/swarm.js         enemy formation, dive attacks, scoring
   js/powerups.js      power-ups: drops, capsules, effects
+  js/player.js        a ship: movement, shots, and how it fires (auto or per press)
+  js/effects.js       stars, explosions, floating texts, screen flash
   js/haptics.js       vibration on hits (phone, gamepad rumble, Fire TV bridge)
   js/updater.js       reloads an open hosted page into a newer deployment
   js/difficulty.js    adaptive threat level (phone)
@@ -144,6 +147,8 @@ tools/
   finish-art.py       shrinks the rendered PNGs and builds macos/icon.icns
   render-readme-art.js  renders the README banner, screenshots and GIF frames
   frames-to-gif.py    assembles the gameplay GIF
+  version.sh          prints the version from package.json for the Mac and Android builds
+  lib/game-page.js    opens the game in Playwright (e2e checks and README artwork)
 tests/
   unit/               unit tests (Node test runner) for every module in web/js
   unit/helpers/       a minimal fake browser the modules run in
@@ -158,9 +163,20 @@ namespace, so the game also runs from `file://` (the Mac app) and from
 Android assets, where browsers refuse ES modules.
 
 `Game` holds the rules and never touches the DOM; `Renderer` only draws;
-`Input` turns every device into the same press/held queries. Tuning numbers
-(ship and shot speed, shots on screen, lives, which platforms use auto-fire,
-power-ups and adaptive difficulty) live in `config.js`.
+`Input` turns every device into the same press/held queries.
+
+Every number that makes the game easier or harder (speeds, points, attack
+waves, bosses, power-ups, adaptive difficulty) is in `balance.js`, frozen,
+with `{ phone, desktop }` pairs where the two formats differ; a unit test
+checks the values make sense. Numbers about how the code works (hit boxes,
+margins, animation, colours) stay as constants in the module that uses
+them. Which features a platform uses (auto-fire, two players, adaptive
+difficulty, on-screen instructions) is decided once in `config.js`. All
+randomness goes through `SS.util.random`, which can be seeded for
+repeatable runs.
+
+The version is written in `package.json`; `web/js/config.js` repeats it for
+the settings dialog, and the build stops if the two differ.
 
 ### Building
 

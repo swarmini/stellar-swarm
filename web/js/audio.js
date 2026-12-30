@@ -59,7 +59,7 @@
       if (!this.noiseBuffer) {
         this.noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const data = this.noiseBuffer.getChannelData(0);
-        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        for (let i = 0; i < data.length; i++) data[i] = SS.util.random.around(0, 1);
       }
       const now = ctx.currentTime;
       const source = ctx.createBufferSource();

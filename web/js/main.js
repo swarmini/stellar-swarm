@@ -25,7 +25,7 @@
   }
 
   const layout = SS.config.createLayout(platform, viewportSize());
-  const tuning = SS.config.createTuning(platform, layout);
+  const tuning = SS.config.createTuning(platform);
 
   function applyCanvasSize() {
     canvas.width = layout.width * layout.scale;
@@ -44,10 +44,10 @@
         if (game) game.onResize();
       }
     }
-    // one scale for both sides; the tiny epsilon stops 389.9999 from rounding down to a 1 px gap
+    // the same scale on both sides keeps the pixels square; rounding (never past the window) avoids a 1 px gap
     const scale = Math.min(view.width / layout.width, view.height / layout.height);
-    canvas.style.width = Math.floor(layout.width * scale + 1e-6) + 'px';
-    canvas.style.height = Math.floor(layout.height * scale + 1e-6) + 'px';
+    canvas.style.width = Math.min(view.width, Math.round(layout.width * scale)) + 'px';
+    canvas.style.height = Math.min(view.height, Math.round(layout.height * scale)) + 'px';
   }
 
   /* ---------- fullscreen ---------- */
@@ -93,7 +93,7 @@
   });
   const haptics = new SS.Haptics({ input, settings, platform });
   const game = new SS.Game({ layout, tuning, input, sound, tilt, settings, haptics });
-  const renderer = new SS.Renderer(canvas, layout, SS.sprites.buildSprites(), platform);
+  const renderer = new SS.Renderer(canvas, layout, SS.sprites.buildSprites(), SS.config.createPrompts(platform));
 
   applyCanvasSize();
   fitCanvas();

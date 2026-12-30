@@ -16,29 +16,43 @@
 (function (SS) {
   'use strict';
 
+  const { random } = SS.util;
+  const POINTS = SS.BALANCE.points;
+  const DIVE = SS.BALANCE.dive;
+  const WAVES = SS.BALANCE.waves;
+  const FIRE = SS.BALANCE.enemyFire;
+
   const ENEMY_TYPES = {
-    queen: { label: 'QUEEN', points: { formation: 40, diving: 100 }, halfWidth: 6, debris: ['#ffd23f', '#8a5bff', '#39d5ff'] },
-    wasp: { label: 'WASP', points: { formation: 25, diving: 60 }, halfWidth: 5, debris: ['#ff5bd6', '#8a5bff', '#ffffff'] },
-    blueFirefly: { label: 'FIREFLY', points: { formation: 15, diving: 35 }, halfWidth: 5, debris: ['#3a6bff', '#7dff8a', '#e8f4ff'] },
-    firefly: { label: 'FIREFLY', points: { formation: 10, diving: 25 }, halfWidth: 5, debris: ['#2fe0c0', '#3a6bff', '#39d5ff'] },
+    queen: { label: 'QUEEN', points: POINTS.queen, halfWidth: 6, debris: ['#ffd23f', '#8a5bff', '#39d5ff'] },
+    wasp: { label: 'WASP', points: POINTS.wasp, halfWidth: 5, debris: ['#ff5bd6', '#8a5bff', '#ffffff'] },
+    blueFirefly: { label: 'FIREFLY', points: POINTS.blueFirefly, halfWidth: 5, debris: ['#3a6bff', '#7dff8a', '#e8f4ff'] },
+    firefly: { label: 'FIREFLY', points: POINTS.firefly, halfWidth: 5, debris: ['#2fe0c0', '#3a6bff', '#39d5ff'] },
   };
 
-  const DIVE = {
+  /** How dives look (balance numbers such as speed are in SS.BALANCE.dive). */
+  const FLIGHT = {
     loopTurnRate: 4.2, // rad/s while looping out of the formation
-    baseSpeed: 78,
-    speedPerStage: 5,
-    queenExtraSpeed: 6,
-    maxSideSpeed: 95,
-    homingGain: 1.6,
     fireflyWeave: 45,
-    sideAcceleration: 160,
-    returnSpeed: 70,
     escortOffsetX: 13,
     escortOffsetY: 11,
-    noSteerBottomMargin: 70, // stop homing this close to the bottom so dives stay dodgeable
+    edgeBias: 6, // higher = waves come more strictly from one edge of the formation
+    summonSideSpeed: 30,
   };
 
-  const FIRE = { minY: 60, bottomMargin: 80, baseSpeed: 110, speedPerStage: 6, maxSideSpeed: 50 };
+  /** Where enemies may shoot from, and how they aim. */
+  const AIM = {
+    minY: 60,
+    bottomMargin: 80,
+    minDistance: 40, // aim as if the ship were at least this far below
+  };
+
+  /** Formation sway: sideways (whole swarm) and a small bob per column. */
+  const SWAY = { speed: 0.8, bobSpeed: 1.6, bobPerColumn: 0.5, bobHeight: 1.2 };
+  const EDGE = { margin: 6, bounce: 0.5 };
+
+  function fireDelay([shortest, extra]) {
+    return shortest + random.between(0, extra);
+  }
 
   function createEnemy(type, row, col, x, y) {
     return {
@@ -83,7 +97,7 @@
       const L = this.layout;
       this.enemies = [];
       if (empty) return;
-      const add = (type, row, col) => this.enemies.push(createEnemy(type, row, col, L.width / 2, -20 - Math.random() * 60));
+      const add = (type, row, col) => this.enemies.push(createEnemy(type, row, col, L.width / 2, -random.between(20, 80)));
       L.queenColumns.forEach((col) => add('queen', 0, col));
       for (let col = 1; col < L.columns - 2; col++) add('wasp', 1, col);
       for (let row = 2; row < 5; row++) {
@@ -94,12 +108,12 @@
 
     /** A boss calls in an enemy that dives straight at the ships. */
     summon(type, x, y, threat) {
-      const e = createEnemy(type, 1, Math.floor(Math.random() * this.layout.columns), x, y);
+      const e = createEnemy(type, 1, Math.floor(random.between(0, this.layout.columns)), x, y);
       e.summoned = true;
       this.enemies.push(e);
       this.launch(e, 0, threat);
       e.phase = 1;
-      e.vx = (Math.random() - 0.5) * 60;
+      e.vx = random.around(0, FLIGHT.summonSideSpeed);
       e.vy = e.speed;
       return e;
     }
@@ -114,13 +128,16 @@
 
     slotX(enemy) {
       const L = this.layout;
+      const left = (L.width - (L.columns - 1) * L.columnSpacing) / 2;
       const stagger = enemy.row % 2 ? L.columnSpacing / 2 : 0;
-      return (L.width - (L.columns - 1) * L.columnSpacing) / 2 + enemy.col * L.columnSpacing + stagger + Math.sin(this.clock * 0.8) * L.sway;
+      const sway = Math.sin(this.clock * SWAY.speed) * L.sway;
+      return left + enemy.col * L.columnSpacing + stagger + sway;
     }
 
     slotY(enemy) {
       const L = this.layout;
-      return L.rowTop + enemy.row * L.rowHeight + Math.sin(this.clock * 1.6 + enemy.col * 0.5) * 1.2;
+      const bob = Math.sin(this.clock * SWAY.bobSpeed + enemy.col * SWAY.bobPerColumn) * SWAY.bobHeight;
+      return L.rowTop + enemy.row * L.rowHeight + bob;
     }
 
     /* ---------- attacks ---------- */
@@ -132,39 +149,44 @@
       enemy.turned = 0;
       enemy.angle = -Math.PI / 2;
       enemy.dir = dir || (enemy.col < this.layout.columns / 2 ? -1 : 1);
-      enemy.speed = DIVE.baseSpeed + threat * DIVE.speedPerStage + (enemy.type === 'queen' ? DIVE.queenExtraSpeed : 0);
-      enemy.shotsLeft = 1 + Math.min(3, Math.floor(threat / 2)) + (enemy.type === 'queen' ? 1 : 0);
-      enemy.fireTimer = 0.4 + Math.random() * 0.6;
+      const queen = enemy.type === 'queen';
+      enemy.speed = DIVE.speed + threat * DIVE.speedPerThreat + (queen ? DIVE.queenExtraSpeed : 0);
+      const extraShots = Math.min(FIRE.maxExtraShots, Math.floor(threat / FIRE.threatPerExtraShot));
+      enemy.shotsLeft = FIRE.shotsPerDive + extraShots + (queen ? FIRE.queenExtraShots : 0);
+      enemy.fireTimer = fireDelay(FIRE.delayAfterLaunch);
       enemy.leader = null;
     }
 
     /**
      * Sends one attack wave if the dive limit allows it.
+     * @param {number} threat
+     * @param {number} [extraDivers] more enemies may dive at once (co-op)
      * @returns {boolean} true when something launched (caller plays the sound)
      */
-    tryLaunch(threat, twoPlayer) {
+    tryLaunch(threat, extraDivers = 0) {
       const parked = this.enemies.filter((e) => e.state === 'formation');
       if (!parked.length) return false;
-      const maxDivers = Math.min(6, 2 + Math.floor(threat / 2)) + (twoPlayer ? 2 : 0);
+      const maxDivers = Math.min(WAVES.maxDivers, WAVES.baseDivers + Math.floor(threat / WAVES.threatPerExtraDiver)) + extraDivers;
       if (this.countDiving() >= maxDivers) return false;
 
       const queens = parked.filter((e) => e.type === 'queen');
-      if (queens.length && Math.random() < 0.28) {
-        this.launchQueen(queens[Math.floor(Math.random() * queens.length)], parked, threat);
+      if (queens.length && random.chance(WAVES.queenChance)) {
+        this.launchQueen(random.pick(queens), parked, threat);
         return true;
       }
 
       // otherwise prefer enemies at one edge of the formation
-      const side = Math.random() < 0.5 ? -1 : 1;
+      const side = random.sign();
       let candidates = parked.filter((e) => e.type !== 'queen');
       if (!candidates.length) candidates = parked;
-      candidates.sort((a, b) => side * (b.col - a.col) + (Math.random() - 0.5) * 6);
+      candidates.sort((a, b) => side * (b.col - a.col) + random.around(0, FLIGHT.edgeBias / 2));
       const first = candidates[0];
       this.launch(first, side, threat);
       const wingman = candidates[1];
-      if (threat >= 3 && wingman && wingman.type === first.type && Math.random() < 0.35) {
+      const wingmanAllowed = threat >= WAVES.wingmanFromThreat && wingman && wingman.type === first.type;
+      if (wingmanAllowed && random.chance(WAVES.wingmanChance)) {
         this.launch(wingman, side, threat);
-        wingman.time = -0.25; // follows a moment later
+        wingman.time = -WAVES.wingmanDelay; // follows a moment later
       }
       return true;
     }
@@ -177,11 +199,11 @@
         escort.state = 'dive';
         escort.leader = queen;
         const leftOfQueen = escorts.length === 1 ? this.slotX(escort) < this.slotX(queen) : i === 0;
-        escort.offsetX = leftOfQueen ? -DIVE.escortOffsetX : DIVE.escortOffsetX;
-        escort.offsetY = DIVE.escortOffsetY;
+        escort.offsetX = leftOfQueen ? -FLIGHT.escortOffsetX : FLIGHT.escortOffsetX;
+        escort.offsetY = FLIGHT.escortOffsetY;
         escort.phase = 0;
         escort.shotsLeft = queen.shotsLeft;
-        escort.fireTimer = 0.6 + Math.random() * 0.5;
+        escort.fireTimer = fireDelay(FIRE.delayEscort);
         escort.angle = queen.angle;
       });
       queen.escorts = escorts.length;
@@ -241,19 +263,24 @@
         this.homeIn(e, dt, ctx.target(e));
       }
 
-      const W = this.layout.width;
-      if (e.x < 6) {
-        e.x = 6;
-        if (e.vx < 0) e.vx = -e.vx * 0.5;
-      }
-      if (e.x > W - 6) {
-        e.x = W - 6;
-        if (e.vx > 0) e.vx = -e.vx * 0.5;
-      }
+      this.bounceOffEdges(e);
 
       this.maybeFire(e, dt, ctx);
 
       if (e.y > this.layout.height + 10) this.wrapToTop(e, ctx);
+    }
+
+    /** Divers that reach a side edge bounce back, losing half their sideways speed. */
+    bounceOffEdges(e) {
+      const right = this.layout.width - EDGE.margin;
+      if (e.x < EDGE.margin) {
+        e.x = EDGE.margin;
+        if (e.vx < 0) e.vx = -e.vx * EDGE.bounce;
+      }
+      if (e.x > right) {
+        e.x = right;
+        if (e.vx > 0) e.vx = -e.vx * EDGE.bounce;
+      }
     }
 
     flyToSlot(e, dt) {
@@ -277,7 +304,7 @@
 
     /** Phase 0: half loop up and outwards, ending pointed down. */
     loopOut(e, dt) {
-      const turn = DIVE.loopTurnRate * dt;
+      const turn = FLIGHT.loopTurnRate * dt;
       e.angle += e.dir * turn;
       e.turned += turn;
       e.x += Math.cos(e.angle) * e.speed * dt;
@@ -292,8 +319,8 @@
     /** Phase 1: dive down while steering towards the target ship. */
     homeIn(e, dt, target) {
       const targetX = target ? target.x : this.layout.width / 2;
-      let wanted = Math.max(-DIVE.maxSideSpeed, Math.min(DIVE.maxSideSpeed, (targetX - e.x) * DIVE.homingGain));
-      if (e.type === 'firefly' || e.type === 'blueFirefly') wanted += Math.sin(e.time * 5 + e.col) * DIVE.fireflyWeave;
+      let wanted = Math.max(-DIVE.maxSideSpeed, Math.min(DIVE.maxSideSpeed, (targetX - e.x) * DIVE.homing));
+      if (e.type === 'firefly' || e.type === 'blueFirefly') wanted += Math.sin(e.time * 5 + e.col) * FLIGHT.fireflyWeave;
       if (e.y > this.layout.height - DIVE.noSteerBottomMargin) wanted = e.vx;
       const maxChange = DIVE.sideAcceleration * dt;
       e.vx += Math.max(-maxChange, Math.min(maxChange, wanted - e.vx));
@@ -305,14 +332,14 @@
 
     maybeFire(e, dt, ctx) {
       e.fireTimer -= dt;
-      const inRange = e.y > FIRE.minY && e.y < this.layout.height - FIRE.bottomMargin;
+      const inRange = e.y > AIM.minY && e.y < this.layout.height - AIM.bottomMargin;
       if (e.fireTimer > 0 || e.shotsLeft <= 0 || !inRange || !ctx.attacking) return;
       const target = ctx.target(e);
       e.shotsLeft--;
-      e.fireTimer = 0.35 + Math.random() * 0.5;
+      e.fireTimer = fireDelay(FIRE.delayBetweenShots);
       if (!target) return;
-      const speed = FIRE.baseSpeed + ctx.threat * FIRE.speedPerStage;
-      const dy = Math.max(40, target.y - e.y);
+      const speed = FIRE.speed + ctx.threat * FIRE.speedPerThreat;
+      const dy = Math.max(AIM.minDistance, target.y - e.y);
       const vx = Math.max(-FIRE.maxSideSpeed, Math.min(FIRE.maxSideSpeed, ((target.x - e.x) / dy) * speed));
       ctx.fire({ x: e.x, y: e.y + 5, vx, vy: speed });
     }
@@ -326,7 +353,7 @@
       e.y = -12;
       e.x = this.slotX(e);
       e.leader = null;
-      if (this.enemies.length <= 5 && ctx.attacking && ctx.anyPlayerAlive) {
+      if (this.enemies.length <= WAVES.keepAttackingBelow && ctx.attacking && ctx.anyPlayerAlive) {
         // the last few enemies keep attacking
         this.launch(e, 0, ctx.threat);
         e.phase = 1;

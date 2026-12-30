@@ -23,7 +23,9 @@ trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/assets" "$WORK/gen" "$WORK/classes"
 cp "$BUNDLE" "$WORK/assets/index.html"
 
+# the version comes from package.json, so the manifest does not repeat it
 aapt package -f -M AndroidManifest.xml -S res -A "$WORK/assets" -I "$ANDROID_JAR" \
+  --version-name "$(../tools/version.sh)" --version-code "$(../tools/version.sh --code)" \
   -F "$WORK/unsigned.apk" -J "$WORK/gen"
 javac -nowarn --release 8 -cp "$ANDROID_JAR" -d "$WORK/classes" \
   $(find "$WORK/gen" src -name '*.java') 2>&1 | grep -v 'warning: \[options\]\|^1 warning$' || true

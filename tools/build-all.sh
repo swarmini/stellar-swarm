@@ -8,10 +8,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
 
-# the version shown in the game must match package.json
-PKG_VERSION=$(sed -n 's/.*"version": "\(.*\)".*/\1/p' "$ROOT/package.json")
-if ! grep -q "VERSION = '$PKG_VERSION'" "$ROOT/web/js/config.js"; then
-  echo "version mismatch: package.json is $PKG_VERSION, update VERSION in web/js/config.js" >&2
+# package.json holds the version. The Mac and Android builds read it from there;
+# the game itself shows web/js/config.js VERSION, which must match.
+VERSION=$("$ROOT/tools/version.sh")
+if ! grep -q "VERSION = '$VERSION'" "$ROOT/web/js/config.js"; then
+  echo "version mismatch: package.json is $VERSION, update VERSION in web/js/config.js" >&2
   exit 1
 fi
 

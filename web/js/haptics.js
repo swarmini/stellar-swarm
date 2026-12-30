@@ -44,7 +44,8 @@
     get support() {
       // 'ios' and 'unsupported': the phone itself cannot vibrate from a web page
       if (!navigator.vibrate) {
-        const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const iPadAsMac = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+        const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || iPadAsMac;
         return ios ? 'ios' : 'unsupported';
       }
       return inForeignFrame() ? 'frame' : 'ok';

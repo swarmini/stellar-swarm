@@ -3,9 +3,8 @@
  * Stellar Swarm — boss stages.
  *
  * After every third stage (3, 6, 9...) comes a boss fight, an extra stage
- * with no formation. Each boss is
- * stronger than the last: more health, faster bullets, shorter pauses and
- * more attack patterns. Below half health a boss is "enraged": it moves and
+ * with no formation. Each boss is stronger than the last: more health,
+ * faster bullets, shorter pauses and more attack patterns. Below half health a boss is "enraged": it moves and
  * attacks faster. Four boss designs cycle, then return as MK II, MK III...
  *
  * Attack patterns (unlocked by boss number):
@@ -19,6 +18,8 @@
 (function (SS) {
   'use strict';
 
+  const { random } = SS.util;
+
   const DESIGNS = [
     { name: 'HIVE MOTHER', swap: null },
     { name: 'IRON MANTIS', swap: { p: 't', m: 'g', c: 'y', y: 'r' } },
@@ -26,25 +27,20 @@
     { name: 'STAR DEVOURER', swap: { p: 'r', m: 's', c: 'y', y: 'w' } },
   ];
 
-  const RULES = {
-    baseHp: 36,
-    hpPerBoss: 24,
+  const RULES = SS.BALANCE.boss;
+  const PATTERN = RULES.patterns;
+
+  /** How a boss looks and moves (balance numbers are in SS.BALANCE.boss). */
+  const MOTION = {
     enterSpeed: 26,
-    bulletSpeed: 90,
-    bulletSpeedPerBoss: 10,
-    maxBulletSpeed: 170,
-    attackPause: 2.0,
-    attackPausePerBoss: 0.15,
-    minAttackPause: 0.8,
-    enragedAt: 0.5,
-    enragedSpeedUp: 1.4,
-    enragedPause: 0.7,
-    burstGap: 0.13,
-    maxMinions: 4,
     dyingTime: 1.8,
-    pointsPerHit: 10,
-    defeatPoints: 1000,
+    hitFlash: 0.07,
+    edgeMargin: 6,
+    bobSpeed: 1.7,
+    bobHeight: 3,
   };
+
+  const MARKS = ['II', 'III', 'IV', 'V'];
 
   class Boss {
     /**
@@ -58,8 +54,8 @@
       const design = DESIGNS[(number - 1) % DESIGNS.length];
       const mark = Math.floor((number - 1) / DESIGNS.length);
       this.design = (number - 1) % DESIGNS.length;
-      this.name = design.name + (mark ? ' MK ' + ['II', 'III', 'IV', 'V'][Math.min(mark - 1, 3)] : '');
-      this.maxHp = Math.round((RULES.baseHp + RULES.hpPerBoss * (number - 1)) * hpFactor);
+      this.name = design.name + (mark ? ' MK ' + MARKS[Math.min(mark, MARKS.length) - 1] : '');
+      this.maxHp = Math.round((RULES.hp + RULES.hpPerBoss * (number - 1)) * hpFactor);
       this.hp = this.maxHp;
       this.scale = layout.bossScale;
       this.halfWidth = 15 * this.scale;
@@ -68,7 +64,7 @@
       this.y = -this.halfHeight - 4;
       this.state = 'enter';
       this.time = 0;
-      this.attackTimer = 1.2;
+      this.attackTimer = RULES.firstAttack;
       this.burst = null; // pending aimed shots: {left, timer}
       this.hitFlash = 0;
       this.lastPattern = '';
@@ -99,7 +95,7 @@
       this.time += dt;
       if (this.hitFlash > 0) this.hitFlash -= dt;
       if (this.state === 'enter') {
-        this.y += RULES.enterSpeed * dt;
+        this.y += MOTION.enterSpeed * dt;
         if (this.y >= this.layout.bossY) {
           this.y = this.layout.bossY;
           this.state = 'fight';
@@ -108,17 +104,17 @@
         return;
       }
       if (this.state === 'dying') {
-        if (this.time > RULES.dyingTime) this.state = 'done';
+        if (this.time > MOTION.dyingTime) this.state = 'done';
         return;
       }
       if (this.state !== 'fight') return;
 
       // sway across the screen, faster for later bosses and when enraged
-      const speed = (0.55 + 0.07 * this.number) * (this.enraged ? RULES.enragedSpeedUp : 1);
+      const speed = (RULES.swaySpeed + RULES.swaySpeedPerBoss * this.number) * (this.enraged ? RULES.enragedSpeedUp : 1);
       this.phase = (this.phase || 0) + dt * speed;
-      const range = this.layout.width / 2 - this.halfWidth - 6;
+      const range = this.layout.width / 2 - this.halfWidth - MOTION.edgeMargin;
       this.x = this.layout.width / 2 + Math.sin(this.phase) * range;
-      this.y = this.layout.bossY + Math.sin(this.time * 1.7) * 3;
+      this.y = this.layout.bossY + Math.sin(this.time * MOTION.bobSpeed) * MOTION.bobHeight;
 
       if (!ctx.attacking) return;
       this.updateBurst(dt, ctx);
@@ -126,7 +122,7 @@
       if (this.attackTimer <= 0) {
         this.attack(ctx);
         const pause = Math.max(RULES.minAttackPause, RULES.attackPause - RULES.attackPausePerBoss * this.number);
-        this.attackTimer = pause * (this.enraged ? RULES.enragedPause : 1) * (0.8 + Math.random() * 0.4);
+        this.attackTimer = pause * (this.enraged ? RULES.enragedPause : 1) * random.around(1, RULES.attackPauseJitter);
       }
     }
 
@@ -140,32 +136,14 @@
     attack(ctx) {
       let options = this.patterns(ctx).filter((p) => p !== this.lastPattern);
       if (!options.length) options = this.patterns(ctx);
-      const pattern = options[Math.floor(Math.random() * options.length)];
+      const pattern = random.pick(options);
       this.lastPattern = pattern;
-      const muzzleY = this.y + this.halfHeight;
-      const v = this.bulletSpeed;
-      if (pattern === 'spread') {
-        const count = Math.min(4 + this.number, 11);
-        const width = 0.9 + Math.min(0.5, this.number * 0.06); // radians
-        for (let i = 0; i < count; i++) {
-          const angle = Math.PI / 2 + (i / (count - 1) - 0.5) * width;
-          ctx.fire({ x: this.x, y: muzzleY, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v });
-        }
-      } else if (pattern === 'burst') {
-        this.burst = { left: Math.min(2 + this.number, 7), timer: 0 };
-      } else if (pattern === 'summon') {
-        const count = this.number >= 4 ? 3 : 2;
-        for (let i = 0; i < count; i++) {
-          const side = i % 2 ? 1 : -1;
-          ctx.summon(this.number >= 3 && i === 2 ? 'blueFirefly' : 'wasp', this.x + side * this.halfWidth * 0.8, this.y);
-        }
-      } else if (pattern === 'ring') {
-        const count = Math.min(9 + this.number, 17);
-        for (let i = 0; i < count; i++) {
-          const angle = Math.PI * 0.08 + (Math.PI * 0.84 * i) / (count - 1);
-          ctx.fire({ x: this.x, y: this.y, vx: Math.cos(angle) * v * 0.8, vy: Math.sin(angle) * v * 0.8 });
-        }
-      }
+      ATTACKS[pattern].call(this, ctx);
+    }
+
+    /** Fires one bullet from (x, y) at an angle (0 = right, π/2 = straight down). */
+    fireAt(ctx, x, y, angle, speed) {
+      ctx.fire({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed });
     }
 
     updateBurst(dt, ctx) {
@@ -177,7 +155,7 @@
       const dx = target ? target.x - this.x : 0;
       const dy = target ? target.y - muzzleY : 1;
       const length = Math.hypot(dx, dy) || 1;
-      const v = this.bulletSpeed * 1.15;
+      const v = this.bulletSpeed * RULES.burstSpeedUp;
       ctx.fire({ x: this.x, y: muzzleY, vx: (dx / length) * v, vy: (dy / length) * v });
       this.burst.timer = RULES.burstGap;
       this.burst.left--;
@@ -192,7 +170,7 @@
     hit(damage) {
       if (!this.fighting) return false;
       this.hp = Math.max(0, this.hp - damage);
-      this.hitFlash = 0.07;
+      this.hitFlash = MOTION.hitFlash;
       if (this.hp > 0) return false;
       this.state = 'dying';
       this.time = 0;
@@ -201,7 +179,45 @@
     }
   }
 
-  Boss.RULES = RULES;
+  /** Attack patterns, called with the boss as `this`. */
+  const ATTACKS = {
+    /** A fan of bullets, wider and denser for later bosses. */
+    spread(ctx) {
+      const P = PATTERN.spread;
+      const count = Math.min(P.baseCount + this.number, P.maxCount);
+      const arc = P.arc + Math.min(P.maxExtraArc, this.number * P.arcPerBoss);
+      for (let i = 0; i < count; i++) {
+        const angle = Math.PI / 2 + (i / (count - 1) - 0.5) * arc;
+        this.fireAt(ctx, this.x, this.y + this.halfHeight, angle, this.bulletSpeed);
+      }
+    },
+    /** Quick bullets aimed at the nearest ship, fired over the next frames by updateBurst. */
+    burst() {
+      const P = PATTERN.burst;
+      this.burst = { left: Math.min(P.baseShots + this.number, P.maxShots), timer: 0 };
+    },
+    /** Wasps (and a firefly from boss 3) that dive at the ships. */
+    summon(ctx) {
+      const P = PATTERN.summon;
+      const count = this.number >= 4 ? P.countFromBoss4 : P.count;
+      for (let i = 0; i < count; i++) {
+        const side = i % 2 ? 1 : -1;
+        const type = this.number >= P.fireflyFromBoss && i === 2 ? 'blueFirefly' : 'wasp';
+        ctx.summon(type, this.x + side * this.halfWidth * P.spawnSpread, this.y);
+      }
+    },
+    /** A half ring of slower bullets, open at both sides. */
+    ring(ctx) {
+      const P = PATTERN.ring;
+      const count = Math.min(P.baseCount + this.number, P.maxCount);
+      const open = Math.PI * (1 - 2 * P.gap);
+      for (let i = 0; i < count; i++) {
+        const angle = Math.PI * P.gap + (open * i) / (count - 1);
+        this.fireAt(ctx, this.x, this.y, angle, this.bulletSpeed * P.speed);
+      }
+    },
+  };
+
   Boss.DESIGNS = DESIGNS;
   /** A boss fight follows every third stage. */
   Boss.isBossStage = (stage) => stage % 3 === 0;

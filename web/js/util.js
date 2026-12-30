@@ -21,9 +21,43 @@
     return text;
   }
 
-  function randomBetween(min, max) {
-    return min + Math.random() * (max - min);
-  }
+  /**
+   * The game's single source of randomness. It reads Math.random by default;
+   * seed() makes it repeatable (README artwork, tests).
+   */
+  const random = {
+    source: () => Math.random(),
+    next() {
+      return this.source();
+    },
+    between(min, max) {
+      return min + this.next() * (max - min);
+    },
+    /** Spread around a centre: centre ± halfWidth. */
+    around(centre, halfWidth) {
+      return centre + (this.next() - 0.5) * 2 * halfWidth;
+    },
+    chance(probability) {
+      return this.next() < probability;
+    },
+    pick(list) {
+      return list[Math.floor(this.next() * list.length)];
+    },
+    sign() {
+      return this.next() < 0.5 ? -1 : 1;
+    },
+    /** Deterministic sequence (mulberry32) from an integer seed. */
+    seed(value) {
+      let state = value >>> 0;
+      this.source = () => {
+        state = (state + 0x6d2b79f5) >>> 0;
+        let t = state;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    },
+  };
 
   /** localStorage wrapper that never throws (private mode, sandboxed frames...). */
   const storage = {
@@ -44,5 +78,8 @@
     },
   };
 
-  SS.util = { clamp, padScore, randomBetween, storage };
+  // tools that need repeatable runs (the README artwork) set StellarSwarm.randomSeed before the game loads
+  if (typeof SS.randomSeed === 'number') random.seed(SS.randomSeed);
+
+  SS.util = { clamp, padScore, random, storage };
 })(window.StellarSwarm = window.StellarSwarm || {});

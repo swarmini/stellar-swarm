@@ -10,14 +10,21 @@
 
   // tilt is off until the player turns it on, so no motion-sensor permission is asked by default
   const DEFAULTS = { tilt: false, tiltSensitivity: 1, audio: true, vibration: true };
-  /** Bump when a saved setting must be reset; v2 turned tilt off by default. */
+
+  /**
+   * Saved settings carry a version. Each step brings older ones up to date;
+   * add a step and bump SETTINGS_VERSION when a saved value must change.
+   */
   const SETTINGS_VERSION = 2;
+  const UPGRADES = {
+    2: (values) => (values.tilt = false), // tilt is opt-in from version 2
+  };
 
   class Settings {
     constructor() {
       const saved = asObject(storage.get(STORAGE_KEYS.settings, {}));
-      this.values = Object.assign({}, DEFAULTS, migrateLegacy(), saved);
-      if ((saved.version || 1) < 2) this.values.tilt = false; // earlier versions had tilt on by default
+      this.values = Object.assign({}, DEFAULTS, saved);
+      for (let v = (saved.version || 1) + 1; v <= SETTINGS_VERSION; v++) UPGRADES[v](this.values);
       if (this.values.version !== SETTINGS_VERSION) {
         this.values.version = SETTINGS_VERSION;
         storage.set(STORAGE_KEYS.settings, this.values);
@@ -37,16 +44,6 @@
   /** A stored value that is not a plain object (corrupted, or written by something else) counts as nothing saved. */
   function asObject(value) {
     return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-  }
-
-  /** Settings saved by the earlier Italian version used different names. */
-  function migrateLegacy() {
-    const old = asObject(storage.get(STORAGE_KEYS.legacySettings, null));
-    const migrated = {};
-    if (typeof old.gyro === 'boolean') migrated.tilt = old.gyro;
-    if (typeof old.sens === 'number') migrated.tiltSensitivity = old.sens;
-    if (typeof old.audio === 'boolean') migrated.audio = old.audio;
-    return migrated;
   }
 
   const TILT_STATUS_TEXT = {

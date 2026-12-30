@@ -164,7 +164,7 @@ describe('PowerUps', () => {
     PowerUps.apply(s, 'bomb'); // handled by the game: no change here
     assert.deepEqual(
       { rapid: s.rapid, twin: s.twin, shield: s.shield, laser: s.laserTime, lives: s.lives },
-      { rapid: 5, twin: 2, shield: true, laser: PowerUps.DURATION.laser, lives: 6 }
+      { rapid: 5, twin: 2, shield: true, laser: SS.BALANCE.powerUps.laserTime, lives: 6 }
     );
   });
 

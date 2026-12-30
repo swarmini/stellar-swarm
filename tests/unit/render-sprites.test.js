@@ -74,11 +74,11 @@ describe('Renderer', () => {
     const { SS, browser } = setup();
     const platform = { phone: !!options.phone, touch: !!options.phone, native: false };
     const layout = SS.config.createLayout(platform, { width: 390, height: 664 });
-    const tuning = SS.config.createTuning(platform, layout);
+    const tuning = SS.config.createTuning(platform);
     const settings = fakeSettings(options.settings);
     const game = new SS.Game({ layout, tuning, input: fakeInput(), sound: fakeSound(), tilt: fakeTilt(), settings, haptics: fakeHaptics() });
     const canvas = browser.document.elements.game;
-    const renderer = new SS.Renderer(canvas, layout, SS.sprites.buildSprites(), platform);
+    const renderer = new SS.Renderer(canvas, layout, SS.sprites.buildSprites(), SS.config.createPrompts(platform));
     const ctx = canvas.getContext('2d');
     const draw = () => {
       ctx.calls.length = 0;
@@ -126,11 +126,11 @@ describe('Renderer', () => {
     p.twin = 1;
     p.laserTime = 5;
     game.slowTime = 5;
-    game.flash = 0.2;
+    game.effects.flash = 0.2;
     game.enemyShots.push({ x: 50, y: 50, vx: 0, vy: 1 });
     game.powerUps.capsules.push({ type: 'life', x: 30, y: 30, age: 0 }, { type: 'rapid', x: 40, y: game.layout.height - 5, age: 0 });
-    game.explode(60, 60, ['#fff'], 3, 10);
-    game.popups.push({ x: 0, y: 0, age: 0, text: 'TWIN!', color: '#fff' }, { x: 0, y: 0, age: 1.25, text: 'OLD', color: '#fff' });
+    game.effects.explode(60, 60, ['#fff'], 3, 10);
+    game.effects.popups.push({ x: 0, y: 0, age: 0, text: 'TWIN!', color: '#fff' }, { x: 0, y: 0, age: 1.25, text: 'OLD', color: '#fff' });
     game.swarm.enemies[0].state = 'dive';
     game.swarm.enemies[0].angle = 0.3;
     const calls = draw();

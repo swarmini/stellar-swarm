@@ -12,7 +12,8 @@ trap 'rm -rf "$WORK"' EXIT
 
 APP="$WORK/Stellar Swarm.app/Contents"
 mkdir -p "$APP/MacOS" "$APP/Resources"
-cp Info.plist "$APP/Info.plist"
+# the version comes from package.json, so Info.plist does not repeat it
+sed "s/@VERSION@/$(../tools/version.sh)/g" Info.plist > "$APP/Info.plist"
 cp launcher.sh "$APP/MacOS/StellarSwarm"
 chmod 755 "$APP/MacOS/StellarSwarm"
 cp icon.icns "$APP/Resources/icon.icns"

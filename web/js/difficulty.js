@@ -12,17 +12,7 @@
 
   const { clamp } = SS.util;
 
-  const RULES = {
-    start: 1,
-    min: 0.6,
-    max: 2.2,
-    cleanClearBonus: 0.12, // stage cleared without losing a ship
-    fastClearBonus: 0.06, // ... and in under fastClearTime seconds
-    fastClearTime: 35,
-    roughStagePenalty: 0.05, // stage that cost two or more ships
-    deathPenalty: 0.12, // applied immediately, so help arrives mid-stage
-    minThreat: 0.8,
-  };
+  const RULES = SS.BALANCE.difficulty;
 
   class Difficulty {
     /** @param {boolean} adaptive false = classic: threat equals the stage number */

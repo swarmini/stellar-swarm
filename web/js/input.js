@@ -65,6 +65,7 @@
      */
     constructor({ canvas, platform, playfieldWidth, onActivity }) {
       this.platform = platform;
+      this.playerCount = 1;
       this.onActivity = onActivity || function () {};
       this.held = new Set();
       this.presses = new Map();
@@ -213,12 +214,19 @@
     }
 
     /**
-     * Controls for one ship this frame.
      * Solo: every keyboard layout and both controllers drive player 1.
      * Two players: left keyboard half + controller 1 → player 1; arrows + controller 2 → player 2.
+     */
+    setPlayerCount(count) {
+      this.playerCount = count;
+    }
+
+    /**
+     * Controls for one ship this frame.
      * @returns {{left: boolean, right: boolean, fire: number}} fire = number of presses
      */
-    playerControls(index, twoPlayer) {
+    playerControls(index) {
+      const twoPlayer = this.playerCount > 1;
       const keys = twoPlayer ? KEYS.duo[index] : KEYS.solo;
       const slots = twoPlayer ? [index] : DEVICE_SLOTS;
       let left = this.anyHeld(keys.left);

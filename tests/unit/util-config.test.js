@@ -22,12 +22,30 @@ describe('util', () => {
     assert.equal(SS.util.padScore(123456), '123456');
   });
 
-  test('randomBetween maps Math.random onto the range', () => {
-    const { SS } = setup();
-    fixedRandom(0, 0.5, 0.999);
-    assert.equal(SS.util.randomBetween(10, 20), 10);
-    assert.equal(SS.util.randomBetween(10, 20), 15);
-    assert.ok(SS.util.randomBetween(10, 20) < 20);
+  test('random: reads Math.random by default and maps it onto ranges', () => {
+    const { random } = setup().SS.util;
+    fixedRandom(0, 0.5, 0.999, 0.25, 0.75, 0.2, 0.9, 0.4, 0.6);
+    assert.equal(random.between(10, 20), 10);
+    assert.equal(random.between(10, 20), 15);
+    assert.ok(random.between(10, 20) < 20);
+    assert.equal(random.around(1, 0.2), 0.9, 'centre ± half width');
+    assert.equal(random.pick(['a', 'b', 'c', 'd']), 'd');
+    assert.equal(random.chance(0.3), true);
+    assert.equal(random.chance(0.3), false);
+    assert.deepEqual([random.sign(), random.sign()], [-1, 1]);
+  });
+
+  test('random.seed gives the same sequence every time, independent of Math.random', () => {
+    const { random } = setup().SS.util;
+    const run = () => {
+      random.seed(42);
+      return [random.next(), random.next(), random.next()];
+    };
+    const first = run();
+    fixedRandom(0);
+    assert.deepEqual(run(), first);
+    assert.ok(first.every((v) => v >= 0 && v < 1));
+    assert.notEqual(first[0], first[1]);
   });
 
   test('storage round-trips JSON values', () => {

@@ -11,7 +11,7 @@
 
   const { clamp } = SS.util;
 
-  /** Shown in the settings dialog; keep in step with package.json (tools/build-all.sh checks). */
+  /** Shown in the settings dialog. package.json holds the same number; the build and the unit tests check both match. */
   const VERSION = '1.3.0';
 
   /** Token the Fire TV / Android wrapper appends to its WebView user agent. */
@@ -20,9 +20,6 @@
   const STORAGE_KEYS = {
     highScore: 'stellar-swarm.high-score',
     settings: 'stellar-swarm.settings',
-    // keys used by the earlier Italian version, migrated on first load
-    legacyHighScore: 'sciame-hi',
-    legacySettings: 'sciame-set',
   };
 
   /**
@@ -91,31 +88,54 @@
     };
   }
 
-  /** Gameplay numbers that depend on the format. */
-  function createTuning(platform, layout) {
+  /**
+   * Gameplay numbers. Every difference between phone and desktop play is
+   * decided here, once, from the platform.
+   */
+  /**
+   * Everything the game needs to know about the platform, resolved once:
+   * which features it uses and the balance numbers for its format.
+   */
+  function createTuning(platform) {
+    const phone = platform.phone;
+    const B = SS.BALANCE;
+    const pick = (value) => SS.balance.forPlatform(value, platform);
     return {
-      shipSpeed: platform.phone ? 140 : 200,
-      shotSpeed: 300,
       // phones fire automatically (one-hand play); computers and TV fire one shot per press
-      autoFire: platform.phone,
-      powerUps: true,
-      // the phone formation is smaller, so each enemy drops capsules a bit more often
-      dropRate: platform.phone ? 1.5 : 1,
-      adaptiveDifficulty: platform.phone,
-      bossHp: platform.phone ? 0.8 : 1, // boss health multiplier (x1.5 more in co-op)
-      // shots stay on screen longer on the taller phone playfield, so allow more of them
-      maxShots: platform.phone ? 24 : 6,
-      fireBufferTime: 0.4, // a press made while at maxShots fires as soon as a slot frees up
-      fireBufferMax: 3,
-      startLives: 3,
-      firstExtraLife: 5000,
-      extraLifeEvery: 10000,
-      respawnDelay: 2.2,
-      coopInvulnerability: 2.5,
-      soloInvulnerability: 1,
-      twoPlayerAllowed: !platform.phone,
+      autoFire: phone,
+      adaptiveDifficulty: phone,
+      twoPlayerAllowed: !phone,
+      shipSpeed: pick(B.ship.speed),
+      shotSpeed: B.ship.shotSpeed,
+      maxShots: pick(B.ship.maxShots),
+      rapidExtraShots: pick(B.ship.rapidExtraShots),
+      fireBufferTime: B.ship.fireBufferTime,
+      fireBufferMax: B.ship.fireBufferMax,
+      dropRate: pick(B.powerUps.dropRate),
+      bossHp: pick(B.boss.hpFactor),
+      startLives: B.lives.start,
+      firstExtraLife: B.lives.firstExtra,
+      extraLifeEvery: B.lives.extraEvery,
+      respawnDelay: B.lives.respawnDelay,
+      coopInvulnerability: B.lives.coopInvulnerable,
+      soloInvulnerability: B.lives.soloInvulnerable,
+      coop: B.coop,
     };
   }
 
-  SS.config = { VERSION, NATIVE_UA_TOKEN, STORAGE_KEYS, detectPlatform, createLayout, createTuning };
+
+  /** On-screen instructions, chosen once for the platform's controls. */
+  function createPrompts(platform) {
+    const touch = platform.touch;
+    return {
+      start: touch ? 'TAP TO START' : 'PRESS ENTER OR START',
+      resume: touch ? 'TAP TO RESUME' : 'P / START TO RESUME',
+      continue: touch ? 'TAP TO CONTINUE' : 'PRESS ENTER',
+      // touch play explains its controls under the title; keyboard and pads are in the help panel
+      move: touch ? { tilt: 'TILT OR DRAG TO MOVE', drag: 'DRAG TO MOVE' } : null,
+      fire: touch ? { auto: 'AUTO-FIRE IS ON', tap: 'TAP TO FIRE' } : null,
+    };
+  }
+
+  SS.config = { VERSION, NATIVE_UA_TOKEN, STORAGE_KEYS, detectPlatform, createLayout, createTuning, createPrompts };
 })(window.StellarSwarm = window.StellarSwarm || {});

@@ -16,19 +16,15 @@
 const { chromium, devices } = require('playwright');
 const path = require('path');
 const fs = require('fs');
+const { root, pageUrl, openGame: openPage } = require('./lib/game-page');
 
-const root = path.resolve(__dirname, '..');
 const outDir = path.join(root, 'docs', 'images');
 const framesDir = path.join(root, 'dist', 'gif-frames');
-const gameUrl = 'file://' + path.join(root, 'web', 'index.html');
+const gameUrl = pageUrl('web/index.html');
 
-/** Runs before the game loads: seeded Math.random and a manual frame clock. */
+/** Runs before the game loads: a fixed random seed (read by util.js) and a manual frame clock. */
 function deterministicClock() {
-  let seed = 20261224;
-  Math.random = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
+  window.StellarSwarm = { randomSeed: 20261224 };
   let now = 0;
   let queue = [];
   window.requestAnimationFrame = (cb) => queue.push(cb);
@@ -70,11 +66,7 @@ function installAutopilot() {
 }
 
 async function openGame(browser, contextOptions, hash) {
-  const context = await browser.newContext(contextOptions);
-  await context.addInitScript(deterministicClock);
-  const page = await context.newPage();
-  await page.goto(gameUrl + (hash || ''));
-  await page.evaluate(() => document.fonts.load('8px "Press Start 2P"'));
+  const page = await openPage(browser, { url: gameUrl, hash, context: contextOptions, initScript: deterministicClock });
   await page.evaluate(installAutopilot);
   return page;
 }
@@ -122,11 +114,12 @@ async function renderBanner(page) {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
     const colors = ['#ffffff', '#7dff8a', '#39d5ff', '#ff5bd6', '#ffd23f'];
+    const { random } = StellarSwarm.util;
     for (let i = 0; i < 220; i++) {
       ctx.fillStyle = colors[i % colors.length];
-      ctx.globalAlpha = 0.35 + Math.random() * 0.65;
-      const size = Math.random() < 0.15 ? 3 : 2;
-      ctx.fillRect(Math.floor(Math.random() * W), Math.floor(Math.random() * H), size, size);
+      ctx.globalAlpha = random.between(0.35, 1);
+      const size = random.chance(0.15) ? 3 : 2;
+      ctx.fillRect(Math.floor(random.between(0, W)), Math.floor(random.between(0, H)), size, size);
     }
     ctx.globalAlpha = 1;
     ctx.imageSmoothingEnabled = false;

@@ -31,7 +31,7 @@ function makeGame(options = {}) {
   const { SS, browser } = setup({ storage: options.storage });
   const platform = { phone: !!options.phone, touch: !!options.phone, native: false };
   const layout = SS.config.createLayout(platform, { width: 390, height: 664 });
-  const tuning = Object.assign(SS.config.createTuning(platform, layout), options.tuning);
+  const tuning = Object.assign(SS.config.createTuning(platform), options.tuning);
   const input = fakeInput();
   const sound = fakeSound();
   const settings = fakeSettings(options.settings);
@@ -75,8 +75,8 @@ describe('Game: title screen', () => {
     assert.equal(game.mode, 'title');
     assert.equal(game.isInGame(), false);
     assert.equal(game.twoPlayer, false);
-    assert.ok(game.stars.length === 150);
-    assert.equal(makeGame({ phone: true }).game.stars.length, 70);
+    assert.ok(game.effects.stars.length === 150);
+    assert.equal(makeGame({ phone: true }).game.effects.stars.length, 70);
   });
 
   test('desktop: choose 1 or 2 players with the arrows, digits or the controller', () => {
@@ -113,14 +113,13 @@ describe('Game: title screen', () => {
 
   test('stars drift, slower on the title screen, and wrap at the bottom', () => {
     const { game } = makeGame();
-    const star = game.stars[0];
+    const star = game.effects.stars[0];
     star.y = 10;
     star.speed = 20;
-    game.updateStars(1);
-    assert.equal(star.y, 22);
+    game.update(1);
+    assert.equal(star.y, 22, 'title screen: 0.6 of the speed');
     star.y = game.layout.height - 1;
-    game.mode = 'play';
-    game.updateStars(1);
+    game.effects.update(1, false);
     assert.equal(star.y, 0);
   });
 });
@@ -314,10 +313,10 @@ describe('Game: ship movement', () => {
   test('onResize puts the ships back at the bottom and keeps stars on screen', () => {
     const { game, layout } = playing({ phone: true });
     layout.height = 250;
-    game.stars[0].y = 299;
+    game.effects.stars[0].y = 299;
     game.onResize();
     assert.equal(game.players[0].y, 250 - layout.shipBottom);
-    assert.equal(game.stars[0].y, 249);
+    assert.equal(game.effects.stars[0].y, 249);
   });
 });
 
@@ -403,17 +402,17 @@ describe('Game: shooting', () => {
   });
 
   test('TWIN fires two parallel shots, then three; the shot limit counts volleys', () => {
-    const { game, input, step } = playing();
+    const { SS, game, input, step } = playing();
     const p = game.players[0];
     p.twin = 2;
     input.fire[0] = 1;
     step();
     assert.equal(p.shots.length, 3);
-    assert.ok(game.hasShotSlot(p));
+    assert.ok(SS.hasShotSlot(p, game.tuning));
     p.shots = new Array(18).fill(0).map(() => ({ x: 100, y: 100, vx: 0 }));
-    assert.equal(game.hasShotSlot(p), false, '6 volleys of 3');
+    assert.equal(SS.hasShotSlot(p, game.tuning), false, '6 volleys of 3');
     p.rapid = 1;
-    assert.equal(game.hasShotSlot(p), true, 'RAPID raises the limit on desktop');
+    assert.equal(SS.hasShotSlot(p, game.tuning), true, 'RAPID raises the limit on desktop');
   });
 
   test('LASER shots are marked and play the laser sound; the laser runs out', () => {
@@ -429,7 +428,7 @@ describe('Game: shooting', () => {
   });
 
   test('phone: the ship fires by itself, faster with RAPID', () => {
-    const { game, step } = playing({ phone: true });
+    const { SS, game, step } = playing({ phone: true });
     const p = game.players[0];
     game.swarm.enemies = [];
     game.mode = 'ready'; // stay out of STAGE CLEAR
@@ -442,7 +441,8 @@ describe('Game: shooting', () => {
     fast.step(Math.round(0.61 / DT) + 1);
     // count volleys fired (early shots may already have left the screen)
     assert.equal(fast.sound.played.filter((s) => s === 'shot').length, 4, 'every 0.16 s');
-    assert.equal(game.hasShotSlot({ shots: new Array(24), rapid: 5, twin: 0 }), false, 'phones: RAPID does not raise the limit');
+    const full = { shots: new Array(24), rapid: 5, twin: 0 };
+    assert.equal(SS.hasShotSlot(full, game.tuning), false, 'phones: RAPID does not raise the limit');
   });
 
   test('dead ships do not fire and lose their queued presses', () => {
@@ -469,7 +469,7 @@ describe('Game: hits and scoring', () => {
     assert.equal(game.players[0].score, 25);
     assert.equal(game.players[0].shots.length, 0);
     assert.ok(sound.played.includes('enemyHit'));
-    assert.ok(game.particles.length > 0);
+    assert.ok(game.effects.particles.length > 0);
     assert.deepEqual(haptics.pulses, [[0, 'hit']]);
     assert.equal(e.dead, true);
   });
@@ -482,7 +482,7 @@ describe('Game: hits and scoring', () => {
     env.game.resolveCollisions();
     assert.deepEqual(env.haptics.pulses, [[0, 'big']]);
     assert.equal(env.game.players[0].score, 300);
-    assert.equal(env.game.popups[0].text, '300');
+    assert.equal(env.game.effects.popups[0].text, '300');
     assert.ok(env.sound.played.includes('queenHit'));
   });
 
@@ -519,7 +519,7 @@ describe('Game: hits and scoring', () => {
     assert.equal(p.lives, 4);
     assert.equal(p.nextExtraLife, 15000);
     assert.ok(sound.played.includes('extraLife'));
-    assert.equal(game.popups.at(-1).text, 'EXTRA LIFE!');
+    assert.equal(game.effects.popups.at(-1).text, 'EXTRA LIFE!');
   });
 
   test('a big bonus that passes two extra-life marks gives two lives at once', () => {
@@ -539,10 +539,9 @@ describe('Game: hits and scoring', () => {
     assert.equal(game.highScore, 1100);
   });
 
-  test('high score: migrated from the Italian version, garbage counts as 0', () => {
-    assert.equal(makeGame({ storage: { 'sciame-hi': '"12340"' } }).game.highScore, 12340);
-    assert.equal(makeGame({ storage: { 'sciame-hi': '777' } }).game.highScore, 777);
-    assert.equal(makeGame({ storage: { 'sciame-hi': '"abc"' } }).game.highScore, 0);
+  test('high score: loaded from storage; anything but a number counts as 0', () => {
+    assert.equal(makeGame({ storage: { 'stellar-swarm.high-score': '12340' } }).game.highScore, 12340);
+    assert.equal(makeGame({ storage: { 'stellar-swarm.high-score': '"abc"' } }).game.highScore, 0);
     assert.equal(makeGame().game.highScore, 0);
   });
 });
@@ -655,7 +654,7 @@ describe('Game: losing ships', () => {
     const p = game.players[1];
     p.lives = 1;
     game.killPlayer(p);
-    assert.equal(game.popups.at(-1).text, '2UP OUT');
+    assert.equal(game.effects.popups.at(-1).text, '2UP OUT');
     step(200);
     assert.equal(p.eliminated, true);
     assert.equal(game.mode, 'play');
@@ -701,7 +700,7 @@ describe('Game: power-ups', () => {
     const p = game.players[0];
     game.collectPowerUp(p, 'twin');
     assert.equal(p.twin, 1);
-    assert.equal(game.popups.at(-1).text, 'TWIN!');
+    assert.equal(game.effects.popups.at(-1).text, 'TWIN!');
     assert.ok(sound.played.includes('powerUp'));
   });
 
@@ -711,14 +710,6 @@ describe('Game: power-ups', () => {
     game.powerUps.capsules.push({ type: 'rapid', x: p.x, y: p.y - 3, age: 0 });
     step();
     assert.equal(p.rapid, 1);
-  });
-
-  test('power-ups can be turned off in the tuning', () => {
-    const { game, step } = playing({ tuning: { powerUps: false } });
-    const p = game.players[0];
-    game.powerUps.capsules.push({ type: 'rapid', x: p.x, y: p.y, age: 0 });
-    step();
-    assert.equal(p.rapid, 0);
   });
 
   test('destroyed enemies may drop capsules', () => {
@@ -747,10 +738,10 @@ describe('Game: power-ups', () => {
     game.collectPowerUp(game.players[0], 'bomb');
     assert.equal(game.swarm.count, before - 4);
     assert.equal(game.enemyShots.length, 0);
-    assert.equal(game.flash, 0.35);
+    assert.equal(game.effects.flash, 0.35);
     assert.deepEqual(haptics.pulses, [[0, 'big']], 'one strong pulse, not one per enemy');
     env.step(30);
-    assert.ok(game.flash <= 0);
+    assert.ok(game.effects.flash <= 0);
   });
 
   test('BOMB on a boss takes 10% of its health', () => {
@@ -824,8 +815,8 @@ describe('Game: boss fights', () => {
     assert.equal(game.swarm.count, 0);
     assert.equal(game.enemyShots.length, 0);
     assert.equal(game.powerUps.capsules.length, 2);
-    assert.ok(game.popups.some((x) => x.text === 'BOSS DOWN!'));
-    assert.ok(game.popups.some((x) => x.text === '1000'));
+    assert.ok(game.effects.popups.some((x) => x.text === 'BOSS DOWN!'));
+    assert.ok(game.effects.popups.some((x) => x.text === '1000'));
     assert.ok(p.score >= 1000);
     assert.ok(sound.played.includes('bomb'));
     assert.deepEqual(haptics.pulses.at(-1), [0, 'big']);
@@ -839,9 +830,9 @@ describe('Game: boss fights', () => {
   test('the breakup sets off explosions until the boss is done', () => {
     const { game, step } = bossFight();
     game.damageBoss(game.players[0], 999);
-    game.particles = [];
+    game.effects.particles = [];
     step(30);
-    assert.ok(game.particles.length > 0);
+    assert.ok(game.effects.particles.length > 0);
     step(120);
     assert.equal(game.boss.state, 'done');
     assert.equal(game.mode, 'clear');
@@ -917,22 +908,22 @@ describe('Game: pause, sound and vibration', () => {
     input.presses.add('KeyV');
     step();
     assert.equal(settings.get('vibration'), false);
-    assert.equal(game.popups.at(-1).text, 'VIBRATION OFF');
+    assert.equal(game.effects.popups.at(-1).text, 'VIBRATION OFF');
     input.presses.add('KeyV');
     step();
     assert.equal(settings.get('vibration'), true);
-    assert.equal(game.popups.at(-1).text, 'VIBRATION ON');
+    assert.equal(game.effects.popups.at(-1).text, 'VIBRATION ON');
   });
 
   test('particles and popups fade out', () => {
     const { game } = makeGame();
-    game.explode(10, 10, ['#fff'], 5, 50);
-    game.popups.push({ x: 0, y: 50, age: 0, text: 'X', color: '#fff' });
-    game.updateEffects(0.5);
-    assert.equal(game.popups[0].y, 45);
-    game.updateEffects(1);
-    assert.equal(game.particles.length, 0);
-    assert.equal(game.popups.length, 0);
+    game.effects.explode(10, 10, ['#fff'], 5, 50);
+    game.effects.popup(0, 50, 'X', '#fff');
+    game.effects.update(0.5);
+    assert.equal(game.effects.popups[0].y, 45);
+    game.effects.update(1);
+    assert.equal(game.effects.particles.length, 0);
+    assert.equal(game.effects.popups.length, 0);
   });
 
   test('enemy shots leaving the screen are removed', () => {
