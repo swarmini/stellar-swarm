@@ -141,6 +141,8 @@ async function screenshot(tab, name) {
       await tab.waitForTimeout(3000);
       return (await state(tab)).shots - a;
     };
+    // the check plays in real time: keep the ship alive so a hit cannot take the power-ups away
+    await tab.evaluate(() => (StellarSwarm.app.game.players[0].invulnerable = 1e9));
     const slow = await rate();
     // drop capsules right onto the ship
     await tab.evaluate(() => {
@@ -158,8 +160,10 @@ async function screenshot(tab, name) {
     assert.deepStrictEqual(p, { rapid: 3, twin: 1, shield: true });
     const fast = await rate();
     assert.ok(fast >= slow * 1.4, 'volleys per 3 s: ' + slow + ' -> ' + fast);
-    const twinShots = await tab.evaluate(() => StellarSwarm.app.game.players[0].shots.length);
-    assert.ok(twinShots >= 2, 'twin shots on screen: ' + twinShots);
+    const twin = await tab
+      .waitForFunction(() => StellarSwarm.app.game.players[0].shots.length >= 2, null, { timeout: 2000 })
+      .then(() => true, () => false);
+    assert.ok(twin, 'two shots per volley with TWIN');
     await screenshot(tab, 'phone-powered');
 
     // a hit removes the shield instead of the ship

@@ -12,7 +12,7 @@
   const { clamp } = SS.util;
 
   /** Shown in the settings dialog. package.json holds the same number; the build and the unit tests check both match. */
-  const VERSION = '1.3.0';
+  const VERSION = '2.0.0';
 
   /** Token the Fire TV / Android wrapper appends to its WebView user agent. */
   const NATIVE_UA_TOKEN = 'StellarSwarmTV';
