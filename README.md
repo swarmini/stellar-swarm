@@ -159,7 +159,8 @@ tests/
   unit/               unit tests (Node test runner) for every module in web/js
   unit/helpers/       a minimal fake browser the modules run in
   e2e.js              Playwright checks for desktop, phone, tilt and Fire TV
-.github/workflows/    pages.yml publishes web/ to GitHub Pages on every push to main;
+.github/workflows/    pages.yml publishes web/ of the latest release to GitHub Pages
+                      (after each release, or by hand), never unreleased work on main;
                       release.yml attaches the downloads to each published release;
                       tests.yml runs the unit tests on every push
 ```

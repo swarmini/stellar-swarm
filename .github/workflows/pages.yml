@@ -1,9 +1,16 @@
-# Publishes the game (web/) to GitHub Pages on every push to main.
+# Publishes the game (web/) of the latest release to GitHub Pages, so the
+# site always shows a released version, never unreleased work on main.
+#
+# It runs once the Release workflow has finished (after a release is
+# published), or by hand from the Actions tab to publish the latest release
+# again. Both run from the default branch, which the github-pages
+# environment accepts; the code deployed is checked out from the release tag.
 name: Deploy to GitHub Pages
 
 on:
-  push:
-    branches: [main]
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -17,19 +24,31 @@ concurrency:
 
 jobs:
   deploy:
+    # after a release, only if its downloads were built and attached
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Find the latest release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" -q .tag_name)
+          echo "Deploying release $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       # actions/checkout cannot fetch SHA-256 repositories yet; a plain clone can
-      - name: Check out
-        run: git clone --depth 1 --branch "${GITHUB_REF_NAME}" "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" .
+      - name: Check out the release
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: git clone --depth 1 --branch "$TAG" "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" .
       # stamp the build so open pages notice a new version (web/js/updater.js)
       # and so browsers fetch fresh scripts and styles instead of cached ones
       - name: Stamp build id
         run: |
-          BUILD="${GITHUB_SHA:0:12}-${GITHUB_RUN_NUMBER}"
+          BUILD="$(git rev-parse --short=12 HEAD)-${GITHUB_RUN_NUMBER}"
           echo "$BUILD" > web/build.txt
           sed -i "s|<meta name=\"build\" content=\"\">|<meta name=\"build\" content=\"$BUILD\">|" web/index.html
           sed -i -E "s#(src|href)=\"((js|css)/[^\"]+)\"#\1=\"\2?v=$BUILD\"#g" web/index.html
