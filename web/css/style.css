@@ -94,6 +94,14 @@ body.playing {
   font-weight: 400;
 }
 
+/* capsule letters in the power-up list, in their capsule colours */
+#help b.rapid { color: #ffa630; }
+#help b.twin { color: #7dff8a; }
+#help b.shield { color: #39d5ff; }
+#help b.laser { color: #ff5bd6; }
+#help b.bomb { color: #ff3b5c; }
+#help b.slow { color: #b9a6ff; }
+
 #fullscreen {
   width: 100%;
   min-height: 44px;

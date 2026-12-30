@@ -73,6 +73,12 @@ triple. Clear the swarm to reach the next, faster stage.
 | 📱 **iPhone** | Open the game in Safari → **Share** → **Add to Home Screen**, then launch it from the icon to play fullscreen with tilt steering. |
 | 📺 **Fire TV** | Enable *Install unknown apps* for **Downloader**, then enter:<br>`https://github.com/swarmini/stellar-swarm/releases/latest/download/StellarSwarm.apk` |
 
+Download the apps only from the [release page](https://github.com/swarmini/stellar-swarm/releases).
+Each release lists the SHA-256 of every file in `SHA256SUMS`; to check a
+download, run `shasum -a 256 <file>` (macOS) or `sha256sum <file>` (Linux)
+and compare. On Fire TV, you can turn *Install unknown apps* off again for
+Downloader once the game is installed.
+
 ## 🎮 Controls
 
 | | Move | Fire | Start / pause |

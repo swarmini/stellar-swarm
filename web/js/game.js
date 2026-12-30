@@ -515,7 +515,8 @@
 
   function loadHighScore() {
     const saved = storage.get(STORAGE_KEYS.highScore, 0);
-    return typeof saved === 'number' ? saved : 0;
+    // read back from the browser: only a whole, non-negative score counts
+    return Number.isSafeInteger(saved) && saved >= 0 ? saved : 0;
   }
 
   function saveHighScore(value) {

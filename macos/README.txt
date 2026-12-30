@@ -4,8 +4,14 @@ GETTING STARTED
 1. Drag "Stellar Swarm.app" to your Applications folder (or anywhere you like).
 2. The first time: right-click (or Ctrl-click) the app > Open > Open.
    macOS asks because the app is not signed by an Apple developer.
-   If macOS says the app is "damaged", open Terminal and type:
-       xattr -cr "/Applications/Stellar Swarm.app"
+   If there is no Open button, go to System Settings (System Preferences
+   on macOS 12) > Privacy & Security, and click "Open Anyway" next to
+   Stellar Swarm. Do not turn off macOS security checks for apps.
+   Only use the zip from the official release page:
+       https://github.com/swarmini/stellar-swarm/releases
+   To check it is the original, type in Terminal (in the folder with the zip):
+       shasum -a 256 StellarSwarm-mac.zip
+   and compare the result with the line in SHA256SUMS on that page.
 3. The game opens in your browser and goes fullscreen when you press Enter
    (or F at any time; Esc to leave fullscreen).
 You can also open "Stellar Swarm (play in browser).html" directly.

@@ -6,6 +6,9 @@
 package app.stellarswarm;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Vibrator;
 import android.util.SparseIntArray;
@@ -21,6 +24,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 
 /**
  * Fire TV / Android TV wrapper: shows the bundled game (assets/index.html) fullscreen
@@ -34,6 +38,8 @@ import android.webkit.WebView;
  * The page asks for controller rumble through {@code StellarSwarmTV.vibrate(player, ms)}.
  */
 public class MainActivity extends Activity {
+    /** The only page this WebView shows; anything else opens outside the app. */
+    private static final String GAME_URL = "file:///android_asset/index.html";
     /** Appended to the user agent so the page knows it runs inside this wrapper. */
     private static final String USER_AGENT_TOKEN = " StellarSwarmTV";
     private static final float HAT_THRESHOLD = 0.5f;
@@ -58,14 +64,36 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true); // high score and settings
         settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setAllowFileAccess(true);
+        // the game is an app asset, which loads without general file access
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
         settings.setUserAgentString(settings.getUserAgentString() + USER_AGENT_TOKEN);
         webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebViewClient(new GameOnlyClient());
         webView.addJavascriptInterface(new PageBridge(), "StellarSwarmTV");
         webView.setFocusable(false); // keys go to dispatchKeyEvent, not to the page
         setContentView(webView);
         hideSystemBars();
-        webView.loadUrl("file:///android_asset/index.html");
+        webView.loadUrl(GAME_URL);
+    }
+
+    /**
+     * Keeps the WebView on the game: the page bridge must never be reachable from
+     * another page. Web links (the source code link) open in a browser, if there is one.
+     */
+    private final class GameOnlyClient extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, String url) {
+            if (url.startsWith(GAME_URL)) return false;
+            if (url.startsWith("https://")) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (ActivityNotFoundException e) {
+                    // no browser on this device: stay in the game
+                }
+            }
+            return true;
+        }
     }
 
     /* ---------- page bridge ---------- */

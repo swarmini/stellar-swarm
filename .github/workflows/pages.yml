@@ -34,9 +34,10 @@ jobs:
           sed -i "s|<meta name=\"build\" content=\"\">|<meta name=\"build\" content=\"$BUILD\">|" web/index.html
           sed -i -E "s#(src|href)=\"((js|css)/[^\"]+)\"#\1=\"\2?v=$BUILD\"#g" web/index.html
           grep -c "?v=$BUILD" web/index.html
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      # actions are pinned to an exact commit, so a moved tag cannot change what runs
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: web
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

@@ -12,6 +12,18 @@
   const DEFAULTS = { tilt: false, tiltSensitivity: 1, audio: true, vibration: true };
 
   /**
+   * What a saved value may be. Saved data is read back from the browser, where
+   * anything on the same site (or the player) can change it: a value of the
+   * wrong kind falls back to its default, and unknown keys are dropped.
+   */
+  const VALID = {
+    tilt: (v) => typeof v === 'boolean',
+    tiltSensitivity: (v) => typeof v === 'number' && v >= 0.5 && v <= 2,
+    audio: (v) => typeof v === 'boolean',
+    vibration: (v) => typeof v === 'boolean',
+  };
+
+  /**
    * Saved settings carry a version. Each step brings older ones up to date;
    * add a step and bump SETTINGS_VERSION when a saved value must change.
    */
@@ -23,8 +35,12 @@
   class Settings {
     constructor() {
       const saved = asObject(storage.get(STORAGE_KEYS.settings, {}));
-      this.values = Object.assign({}, DEFAULTS, saved);
-      for (let v = (saved.version || 1) + 1; v <= SETTINGS_VERSION; v++) UPGRADES[v](this.values);
+      this.values = Object.assign({}, DEFAULTS);
+      Object.keys(VALID).forEach((key) => {
+        if (Object.prototype.hasOwnProperty.call(saved, key) && VALID[key](saved[key])) this.values[key] = saved[key];
+      });
+      const version = Number.isInteger(saved.version) && saved.version >= 1 && saved.version <= SETTINGS_VERSION ? saved.version : 1;
+      for (let v = version + 1; v <= SETTINGS_VERSION; v++) UPGRADES[v](this.values);
       if (this.values.version !== SETTINGS_VERSION) {
         this.values.version = SETTINGS_VERSION;
         storage.set(STORAGE_KEYS.settings, this.values);

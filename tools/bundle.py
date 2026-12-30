@@ -8,6 +8,7 @@ inside the Android/Fire TV WebView, or hosted as a single page.
 Usage: tools/bundle.py [output]   (default: dist/stellar-swarm.html)
 """
 import base64
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -31,6 +32,36 @@ def inline_css(css_path: Path) -> str:
     return re.sub(r"url\('([^')]+\.woff2)'\)", replace, css)
 
 
+def csp_hash(source: str) -> str:
+    digest = hashlib.sha256(source.encode("utf-8")).digest()
+    return "'sha256-" + base64.b64encode(digest).decode("ascii") + "'"
+
+
+def single_file_csp(html: str) -> str:
+    """Replaces the page's Content-Security-Policy with one for the single file.
+
+    Everything is inline here, so scripts and styles are allowed by the SHA-256
+    of their exact text rather than by 'unsafe-inline': a script added to the
+    page any other way still does not run. Fonts and icons are data: URIs.
+    """
+    scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.S)
+    styles = re.findall(r"<style>(.*?)</style>", html, flags=re.S)
+    policy = "; ".join([
+        "default-src 'none'",
+        "script-src " + " ".join(csp_hash(s) for s in scripts),
+        "style-src " + " ".join(csp_hash(s) for s in styles),
+        "img-src data:",
+        "font-src data:",
+        "base-uri 'none'",
+        "form-action 'none'",
+    ])
+    meta = re.compile(r'<meta http-equiv="Content-Security-Policy" content="[^"]*">')
+    if len(meta.findall(html)) != 1:
+        raise SystemExit("bundle: expected one Content-Security-Policy meta in web/index.html")
+    html = re.sub(r"<!-- Only the game's own files may load;[^>]*-->\n", "", html)
+    return meta.sub(lambda _: f'<meta http-equiv="Content-Security-Policy" content="{policy}">', html)
+
+
 def bundle() -> str:
     html = (WEB / "index.html").read_text(encoding="utf-8")
 
@@ -50,6 +81,7 @@ def bundle() -> str:
     html = html.replace(
         "<!-- Plain scripts in dependency order (ES modules do not load from file://). -->\n", ""
     )
+    html = single_file_csp(html)
     leftovers = re.findall(r'(?:src|href)="(?!data:|https?:)([^"#]+)"', html)
     if leftovers:
         raise SystemExit(f"bundle: unresolved local references: {leftovers}")

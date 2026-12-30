@@ -19,7 +19,8 @@ jobs:
           git init -q --object-format=sha256 .
           git fetch -q --depth 1 "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
           git checkout -q FETCH_HEAD
-      - uses: actions/setup-node@v4
+      # pinned to an exact commit, so a moved tag cannot change what runs
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       # no dependencies needed: Node's own test runner and coverage

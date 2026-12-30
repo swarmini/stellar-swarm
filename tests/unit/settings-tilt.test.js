@@ -30,6 +30,21 @@ describe('Settings', () => {
     assert.deepEqual(new SS.Settings().values, stored);
   });
 
+  test('saved values of the wrong kind or out of range fall back to defaults; unknown keys are dropped', () => {
+    // written as raw JSON: in an object literal __proto__ would not be saved
+    const raw = '{"tilt":"yes","tiltSensitivity":50,"audio":false,"vibration":null,"version":2,' +
+      '"extra":"<script>","__proto__":{"polluted":true}}';
+    const { SS } = setup({ storage: { [KEY]: raw } });
+    const s = new SS.Settings();
+    assert.deepEqual(s.values, { tilt: false, tiltSensitivity: 1, audio: false, vibration: true, version: 2 });
+    assert.equal(s.values.polluted, undefined);
+  });
+
+  test('an impossible version counts as the first one', () => {
+    const { SS } = setup({ storage: { [KEY]: JSON.stringify({ tilt: true, version: 99 }) } });
+    assert.equal(new SS.Settings().values.tilt, false, 'treated as version 1, so tilt is switched off');
+  });
+
   test('settings from before tilt became opt-in have tilt switched off once', () => {
     const { SS } = setup({ storage: { [KEY]: JSON.stringify({ tilt: true, audio: false }) } });
     const s = new SS.Settings();

@@ -539,9 +539,12 @@ describe('Game: hits and scoring', () => {
     assert.equal(game.highScore, 1100);
   });
 
-  test('high score: loaded from storage; anything but a number counts as 0', () => {
+  test('high score: loaded from storage; anything but a whole, non-negative number counts as 0', () => {
     assert.equal(makeGame({ storage: { 'stellar-swarm.high-score': '12340' } }).game.highScore, 12340);
     assert.equal(makeGame({ storage: { 'stellar-swarm.high-score': '"abc"' } }).game.highScore, 0);
+    for (const bad of ['-5', '1.5', '1e300']) {
+      assert.equal(makeGame({ storage: { 'stellar-swarm.high-score': bad } }).game.highScore, 0, bad);
+    }
     assert.equal(makeGame().game.highScore, 0);
   });
 });

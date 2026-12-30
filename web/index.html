@@ -15,6 +15,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Only the game's own files may load; tools/bundle.py rewrites this for the single-file build. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -61,7 +63,7 @@
   <h2>Keyboard</h2>
   <p><b>Arrows</b> or <b>A D</b> move<br><b>Space</b>, <b>Z</b> or <b>↑</b> fire<br><b>Enter</b> start<br><b>P</b> or <b>Esc</b> pause<br><b>M</b> sound on/off<br><b>V</b> controller vibration on/off<br><b>F</b> fullscreen</p>
   <h2>Power-ups</h2>
-  <p>Fly into the falling capsules:<br><b style="color:#ffa630">R</b> rapid fire · <b style="color:#7dff8a">T</b> twin shots<br><b style="color:#39d5ff">S</b> shield · <b style="color:#ff5bd6">L</b> piercing laser<br><b style="color:#ff3b5c">B</b> bomb · <b style="color:#b9a6ff">Z</b> slow motion · <b>+</b> extra ship</p>
+  <p>Fly into the falling capsules:<br><b class="rapid">R</b> rapid fire · <b class="twin">T</b> twin shots<br><b class="shield">S</b> shield · <b class="laser">L</b> piercing laser<br><b class="bomb">B</b> bomb · <b class="slow">Z</b> slow motion · <b>+</b> extra ship</p>
   <h2>Two players</h2>
   <p>P1: <b>A D</b> move, <b>W</b> or <b>Space</b> fire<br>P2: <b>← →</b> move, <b>↑</b> fire<br>Two controllers: the first is P1, the second P2</p>
   <h2>Controller</h2>
