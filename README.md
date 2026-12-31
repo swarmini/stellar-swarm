@@ -206,6 +206,14 @@ to update an installed copy.
 ### Testing
 
 ```bash
+npm run lint
+```
+
+checks all JavaScript (game, tests and tools) with SonarSource's rules,
+the same SonarQube and SonarCloud apply, through `eslint-plugin-sonarjs`
+(`npm install` first). It runs on every push and pull request.
+
+```bash
 npm run test:unit
 ```
 

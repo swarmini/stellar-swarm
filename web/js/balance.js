@@ -14,6 +14,8 @@
  * Times are in seconds, speeds in playfield pixels per second, chances
  * between 0 and 1.
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -159,7 +161,8 @@
   /** A { phone, desktop } pair resolved for the platform; any other value as it is. */
   function forPlatform(value, platform) {
     const pair = value && typeof value === 'object' && 'phone' in value && 'desktop' in value;
-    return pair ? value[platform.phone ? 'phone' : 'desktop'] : value;
+    if (!pair) return value;
+    return platform.phone ? value.phone : value.desktop;
   }
 
   function deepFreeze(object) {
@@ -169,4 +172,4 @@
 
   SS.BALANCE = deepFreeze(BALANCE);
   SS.balance = { forPlatform };
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);

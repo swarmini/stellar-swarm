@@ -5,6 +5,12 @@ const { test, describe, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { setup, fakeSettings, FakeAudioContext } = require('./helpers/browser');
 
+/** The page's build stamp for a test: null = no <meta name="build"> at all, undefined = 'build-1'. */
+function buildStamp(option) {
+  if (option === null) return undefined;
+  return option === undefined ? 'build-1' : option;
+}
+
 describe('Haptics', () => {
   let now;
   beforeEach((t) => {
@@ -179,7 +185,7 @@ describe('Updater', () => {
     const calls = [];
     const { SS, browser } = setup({
       // null = the page has no <meta name="build"> at all
-      build: options.build === null ? undefined : options.build === undefined ? 'build-1' : options.build,
+      build: buildStamp(options.build),
       protocol: options.protocol || 'https:',
       fetch: (url, init) => {
         calls.push([url, init]);

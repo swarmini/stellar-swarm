@@ -2,6 +2,8 @@
 /**
  * Stellar Swarm — synthesized sound effects (Web Audio, no audio files).
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -117,4 +119,4 @@
   };
 
   SS.Sound = Sound;
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);

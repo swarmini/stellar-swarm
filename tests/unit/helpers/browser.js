@@ -45,7 +45,8 @@ class FakeEventTarget {
   }
 
   addEventListener(type, listener) {
-    (this.listeners[type] = this.listeners[type] || []).push(listener);
+    if (!this.listeners[type]) this.listeners[type] = [];
+    this.listeners[type].push(listener);
   }
 
   removeEventListener(type, listener) {

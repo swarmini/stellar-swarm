@@ -9,6 +9,8 @@
  * touchend or click handler; start() is wired to those events by main.js.
  * Sensors are blocked entirely inside some embedding frames (e.g. the Claude app).
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -104,4 +106,4 @@
   }
 
   SS.TiltSensor = TiltSensor;
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);

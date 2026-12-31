@@ -13,6 +13,8 @@
  *   +  1UP     an extra ship (rare)
  * Losing a ship costs one level of RAPID and TWIN, and ends LASER.
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -129,4 +131,4 @@
 
   SS.POWER_UP_TYPES = TYPES;
   SS.PowerUps = PowerUps;
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);

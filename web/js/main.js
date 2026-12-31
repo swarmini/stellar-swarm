@@ -3,6 +3,8 @@
  * Stellar Swarm — entry point: wires the modules together, sizes the canvas,
  * runs the frame loop and exposes the Fire TV bridge.
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -139,14 +141,13 @@
 
   // help panel shows controller status; it hides during play
   const padStatus = document.getElementById('pad-status');
+  const PAD_STATUS = [
+    'No controller: press any button on your controller to connect it.',
+    '1 controller connected.',
+    '2 controllers connected: the first is player 1, the second player 2.',
+  ];
   input.onPadCountChange = (count) => {
-    if (!padStatus) return;
-    padStatus.textContent =
-      count === 0
-        ? 'No controller: press any button on your controller to connect it.'
-        : count === 1
-          ? '1 controller connected.'
-          : '2 controllers connected: the first is player 1, the second player 2.';
+    if (padStatus) padStatus.textContent = PAD_STATUS[Math.min(count, 2)];
   };
 
   let wasPlaying = false;
@@ -191,4 +192,4 @@
 
   // exposed for automated tests and debugging
   SS.app = { game, input, tilt, settings, layout, tuning, platform };
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);

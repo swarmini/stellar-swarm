@@ -7,11 +7,13 @@
  * file:// URLs (macOS app bundle) and from Android assets (Fire TV), where
  * browsers refuse to load ES modules.
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
   function clamp(value, min, max) {
-    return value < min ? min : value > max ? max : value;
+    return Math.min(max, Math.max(min, value));
   }
 
   /** Scores are always shown with five digits, e.g. 00350. */
@@ -62,12 +64,14 @@
   /** localStorage wrapper that never throws (private mode, sandboxed frames...). */
   const storage = {
     get(key, fallback) {
+      let value = fallback;
       try {
         const raw = window.localStorage.getItem(key);
-        return raw === null ? fallback : JSON.parse(raw);
+        if (raw !== null) value = JSON.parse(raw);
       } catch (err) {
-        return fallback;
+        /* storage unavailable or not valid JSON: behave as if nothing was saved */
       }
+      return value;
     },
     set(key, value) {
       try {
@@ -82,4 +86,4 @@
   if (typeof SS.randomSeed === 'number') random.seed(SS.randomSeed);
 
   SS.util = { clamp, padScore, random, storage };
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);

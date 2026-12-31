@@ -13,6 +13,8 @@
  * The Game never touches the DOM or the canvas: it reads Input, plays Sound,
  * and exposes plain state that the Renderer draws.
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -202,31 +204,41 @@
     }
 
     updateStageFlow(dt) {
-      if (this.mode === MODE.READY) {
-        if (this.modeTime > TIMING.ready) {
-          this.setMode(MODE.PLAY);
-          this.banner = '';
-        }
-      } else if (this.mode === MODE.PLAY) {
-        this.launchTimer -= dt;
-        if (this.launchTimer <= 0 && this.players.some((p) => p.alive)) {
-          if (this.swarm.tryLaunch(this.threat, this.coop('extraDivers', 0))) this.sound.play('dive');
-          this.launchTimer = this.nextLaunchDelay();
-        }
-        const cleared = this.boss ? this.boss.state === 'done' : this.swarm.count === 0;
-        if (cleared) {
-          this.difficulty.onStageCleared();
-          this.setMode(MODE.CLEAR);
-          this.banner = 'STAGE CLEAR!';
-          this.sound.play('stageClear');
-        }
-      } else if (this.mode === MODE.CLEAR && this.modeTime > TIMING.clear) {
-        if (!this.boss && SS.Boss.isBossStage(this.stage)) {
-          this.startStage(true); // stage 3, 6, 9... cleared: the boss comes next
-        } else {
-          this.stage++;
-          this.startStage();
-        }
+      if (this.mode === MODE.READY) this.updateReady();
+      else if (this.mode === MODE.PLAY) this.updatePlaying(dt);
+      else if (this.mode === MODE.CLEAR) this.updateCleared();
+    }
+
+    /** The STAGE n / READY! banner ends and the attacks begin. */
+    updateReady() {
+      if (this.modeTime <= TIMING.ready) return;
+      this.setMode(MODE.PLAY);
+      this.banner = '';
+    }
+
+    /** Sends attack waves; the stage is cleared when the swarm or the boss is gone. */
+    updatePlaying(dt) {
+      this.launchTimer -= dt;
+      if (this.launchTimer <= 0 && this.players.some((p) => p.alive)) {
+        if (this.swarm.tryLaunch(this.threat, this.coop('extraDivers', 0))) this.sound.play('dive');
+        this.launchTimer = this.nextLaunchDelay();
+      }
+      const cleared = this.boss ? this.boss.state === 'done' : this.swarm.count === 0;
+      if (!cleared) return;
+      this.difficulty.onStageCleared();
+      this.setMode(MODE.CLEAR);
+      this.banner = 'STAGE CLEAR!';
+      this.sound.play('stageClear');
+    }
+
+    /** After STAGE CLEAR!: the boss after stages 3, 6, 9..., otherwise the next stage. */
+    updateCleared() {
+      if (this.modeTime <= TIMING.clear) return;
+      if (!this.boss && SS.Boss.isBossStage(this.stage)) {
+        this.startStage(true);
+      } else {
+        this.stage++;
+        this.startStage();
       }
     }
 
@@ -525,4 +537,4 @@
 
   SS.MODE = MODE;
   SS.Game = Game;
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);

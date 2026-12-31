@@ -15,6 +15,8 @@
  *
  * Boss states: 'enter' (descending), 'fight', 'dying' (explosions), 'done'.
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -225,4 +227,4 @@
   Boss.numberForStage = (stage) => Math.floor(stage / 3);
 
   SS.Boss = Boss;
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);

@@ -2,6 +2,8 @@
 /**
  * Stellar Swarm — persisted settings and the settings dialog (phone only).
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -209,4 +211,4 @@
 
   SS.Settings = Settings;
   SS.SettingsDialog = SettingsDialog;
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);

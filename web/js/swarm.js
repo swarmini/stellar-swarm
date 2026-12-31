@@ -13,6 +13,8 @@
  * The formation is staggered: odd rows sit half a column to the right and
  * hold one enemy fewer.
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -386,4 +388,4 @@
 
   SS.ENEMY_TYPES = ENEMY_TYPES;
   SS.Swarm = Swarm;
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);
