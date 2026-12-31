@@ -5,6 +5,8 @@
  * The canvas backing store is layout × scale pixels (1920×1080 on desktop);
  * everything is drawn in logical playfield coordinates.
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -154,7 +156,9 @@
       const y = 26;
       this.ctx.fillStyle = 'rgba(255,255,255,0.15)';
       this.ctx.fillRect(x, y, width, 3);
-      this.ctx.fillStyle = boss.enraged ? (this.blink(6) ? COLORS.label : COLORS.ember) : COLORS.green;
+      let color = COLORS.green;
+      if (boss.enraged) color = this.blink(6) ? COLORS.label : COLORS.ember; // flashes once enraged
+      this.ctx.fillStyle = color;
       this.ctx.fillRect(x, y, Math.round((width * boss.hp) / boss.maxHp), 3);
     }
 
@@ -421,4 +425,4 @@
   }
 
   SS.Renderer = Renderer;
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);

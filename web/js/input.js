@@ -16,6 +16,8 @@
  *
  * Shooting is press-based only: holding a button never auto-fires.
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -275,4 +277,4 @@
   }
 
   SS.Input = Input;
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);

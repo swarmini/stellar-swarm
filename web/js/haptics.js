@@ -10,6 +10,8 @@
  *  - Fire TV:    the native wrapper's StellarSwarmTV.vibrate(player, ms) bridge,
  *                which rumbles the controller that player is using.
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -121,4 +123,4 @@
   }
 
   SS.Haptics = Haptics;
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);

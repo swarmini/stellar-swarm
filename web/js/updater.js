@@ -13,6 +13,8 @@
  * Copies opened from a file, the Mac app, the Fire TV app or an embedded
  * preview have no build stamp, so nothing happens there.
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -62,4 +64,4 @@
   }
 
   SS.Updater = Updater;
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);

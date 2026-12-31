@@ -6,6 +6,8 @@
  * colour and '.' is transparent. They are rasterized once into small canvases
  * and scaled up by the renderer.
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -150,4 +152,4 @@
   }
 
   SS.sprites = { PALETTE, buildSprites };
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);

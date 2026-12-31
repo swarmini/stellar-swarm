@@ -7,6 +7,8 @@
  * stage scaled by a skill factor that rises when stages are cleared cleanly
  * and quickly, and drops whenever a ship is lost.
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -59,4 +61,4 @@
   }
 
   SS.Difficulty = Difficulty;
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);

@@ -6,6 +6,8 @@
  *  - phone:   portrait playfield, stretched to fill the screen, touch + tilt controls;
  *  - desktop: 16:9 playfield drawn at 1920x1080 (computers and Fire TV).
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -138,4 +140,4 @@
   }
 
   SS.config = { VERSION, NATIVE_UA_TOKEN, STORAGE_KEYS, detectPlatform, createLayout, createTuning, createPrompts };
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);

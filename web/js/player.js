@@ -7,6 +7,8 @@
  *   PressFire  computers and TV: one volley per press. A press made while
  *              every shot slot is busy waits briefly instead of being lost.
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -149,4 +151,4 @@
   SS.Player = Player;
   SS.createTrigger = createTrigger;
   SS.hasShotSlot = hasShotSlot;
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);

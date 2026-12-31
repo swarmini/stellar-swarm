@@ -53,7 +53,9 @@ function installAutopilot() {
     let targetX = ship.x;
     if (diver) {
       // dodge divers that are close, otherwise line up under them
-      targetX = diver.y > ship.y - 50 ? diver.x + (diver.x < ship.x ? 40 : -40) : diver.x;
+      const close = diver.y > ship.y - 50;
+      const dodge = diver.x < ship.x ? 40 : -40;
+      targetX = close ? diver.x + dodge : diver.x;
     } else if (game.boss && game.boss.fighting) {
       targetX = game.boss.x;
     } else if (enemies.length) {

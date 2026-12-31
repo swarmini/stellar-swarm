@@ -3,6 +3,8 @@
  * Stellar Swarm — visual effects that do not affect the rules: the star
  * field, explosion particles, floating texts and the BOMB screen flash.
  */
+window.StellarSwarm = window.StellarSwarm || {};
+
 (function (SS) {
   'use strict';
 
@@ -98,4 +100,4 @@
 
   Effects.POPUP = POPUP;
   SS.Effects = Effects;
-})(window.StellarSwarm = window.StellarSwarm || {});
+})(window.StellarSwarm);
